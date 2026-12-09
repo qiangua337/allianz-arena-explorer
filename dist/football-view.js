@@ -83,7 +83,13 @@ export function buildFootballView(scene,ball,players,{getRenderCamera}={}){
   aim.visible=!!target&&charging&&!state.replay;spread.visible=aim.visible;
   if(guide.visible){
    updateGuidePath(b,target,charging);
-   const tone=charging?shotReadout(target).tone:null;guide.material.color.set(charging?tone==='risk'?0xf39483:tone==='caution'?0xe8c17c:state.shotKind==='lob'?0xc9b6f6:state.shotKind==='finesse'?0x94dec5:0xf2c46c:0xbde7e1);aim.material.color.copy(guide.material.color);spread.material.color.copy(guide.material.color);receiver.position.set(target.x,.024,target.z);
+   const tone=charging?shotReadout(target).tone:null;guide.material.color.set(charging?tone==='risk'?0xf39483:tone==='caution'?0xe8c17c:state.shotKind==='lob'?0xc9b6f6:state.shotKind==='finesse'?0x94dec5:0xf2c46c:0xbde7e1);aim.material.color.copy(guide.material.color);spread.material.color.copy(guide.material.color);
+   if(receiver.visible){
+    receiver.position.set(target.x,.024,target.z);
+    const distance=viewer?receiver.position.distanceTo(viewer):0;
+    receiver.scale.setScalar(1+THREE.MathUtils.clamp((distance-10)/48,0,.55));
+    receiver.material.opacity=b.ownerId ? .73 : .93;
+   }
   }
   const available=p&&owner&&owner.team!==p?.team&&tackleWindow(p,owner,b,{range:2.05}).canReach;gold.color.set(available?0xabe7bb:0xf0dcab);gold.opacity=p&&state.time<p.tackleAt?.38:.82;
   const {x,y,z}=displayedBall,height=Math.max(.115,y||.11),lift=height-.115;

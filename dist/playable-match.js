@@ -183,7 +183,7 @@ export function buildPlayableMatch({scene,stadium,players,audio,onCamera,onView,
  function cycleCamera(){if(penaltyContext(simulation.state,network?.team||'home'))return cameraMode;const modes=['close','broadcast','follow','first'];return setCamera(modes[(modes.indexOf(cameraMode)+1)%modes.length]);}
  function cycleShotKind(){if(replay||penaltyContext(simulation.state,network?.team||'home'))return;cancelCharge();simulation.setShotKind(shotKinds[(shotKinds.indexOf(simulation.state.shotKind)+1)%shotKinds.length]);render();return simulation.state.shotKind;}
  function setControlMode(value){settings.controlMode=simulation.setControlMode(value);saveFootballSettings(storage,settings);render();return settings.controlMode;}
- function currentInput(){return onReadGameInput?.()??lastInput;}
+ function currentInput(action){return onReadGameInput?.(action)??lastInput;}
  function flushInput(input){
   if(!network||!active||pending||failed||simulation.state.paused)return;
   const sampled=input??currentInput();
@@ -194,7 +194,7 @@ export function buildPlayableMatch({scene,stadium,players,audio,onCamera,onView,
   const sampled=currentInput();
   const penalty=penaltyContext(simulation.state,network?.team||'home');
   if(penalty?.role==='keeper'&&type==='tackle'&&!options.penaltyAim&&penaltyKeeperWaiting(penalty))type='penalty-ready';
-  const command={direction:sampled,...options};
+  const command={direction:type==='shoot'?currentInput(type):sampled,...options};
   if(penalty&&type==='shoot'){
    if(penalty.role!=='shooter'||!penaltyCanShoot(penalty)||pendingPenaltyAction(type,penalty))return false;
    command.penaltyAim=options.penaltyAim||penaltyControls.aim;
@@ -227,6 +227,7 @@ export function buildPlayableMatch({scene,stadium,players,audio,onCamera,onView,
  }
  function beginCharge(inputAt){
   const s=simulation.state,penalty=penaltyContext(s,network?.team||'home');if(!active||pending||failed||s.paused||!['playing','penalties'].includes(s.phase)||charge||penalty&&(penalty.role!=='shooter'||!penaltyCanShoot(penalty)||pendingPenaltyAction('shoot',penalty)))return false;const receiving=s.receiveTarget,p=s.players.find(p=>p.id===(receiving?.playerId||s.controlledId));
+  if(!p)return false;
   if(!receiving&&s.ball.ownerId!==p.id&&!looseKickAvailable(s,p)){s.message='没有控球 · 按住逼抢后择机抢断';render();return false;}
   charge={elapsed:0,startedAt:now(),inputAt,playerId:p.id,receiving:!!receiving,penalty:!!penalty};s.chargePower=penalty?penaltyStandardPower:.25;flushInput();render();return true;
  }
@@ -308,7 +309,7 @@ export function buildPlayableMatch({scene,stadium,players,audio,onCamera,onView,
   render();
   return true;
  };
- $('game-online-copy').onclick=()=>network&&copyOnlineInvite(network);$('game-exit').onclick=$('game-overlay-exit').onclick=onExit;$('game-change-match').onclick=onChangeMatch||onExit;
+ $('game-online-copy').onclick=()=>network&&copyOnlineInvite(network,$('game-invite-link'),toast);$('game-exit').onclick=$('game-overlay-exit').onclick=onExit;$('game-change-match').onclick=onChangeMatch||onExit;
  $('game-more').onclick=()=>{more=!more;$('game-ui').dataset.more=String(more);writeHudAttribute($('game-more'),'aria-expanded',String(more));writeHudAttribute($('game-more'),'aria-label',more?'收起比赛设置':'展开比赛设置');};$('game-radar-toggle').onclick=()=>{const visible=document.body.dataset.gameRadar==='true';radarChoice=!visible;try{storage?.setItem('arena-match-display',JSON.stringify({radar:radarChoice}));}catch{}render();};$('game-overlay-team').onclick=showTeam;$('game-team').onclick=showTeam;$('game-help').onclick=showHelp;$('game-help-close').onclick=()=>$('game-help-dialog').close();$('game-help-dialog').addEventListener('close',()=>{if(active)onPause(helpWasPaused);});
  $('game-low-quality').onclick=()=>{const quality=$('quality');quality.value=quality.value==='low'?'standard':'low';quality.dispatchEvent(new Event('change',{bubbles:true}));render();};
  function showTeam(){
@@ -336,7 +337,7 @@ export function buildPlayableMatch({scene,stadium,players,audio,onCamera,onView,
  $('game-replay-launch').onclick=startReplay;$('game-replay-exit').onclick=endReplay;$('game-replay-restart').onclick=()=>{if(replay){replay.elapsed=0;players.reset?.();}};
  $('game-replay-speed').onclick=()=>{if(replay){replay.speed=replay.speed===.5?1:.5;write('game-replay-speed','textContent',replay.speed===.5?'慢放 0.5×':'原速 1×');}};
  return{root:view.root,get training(){return simulation.state.training?.id||null;},get network(){return network;},get state(){return simulation.state;},get view(){return perspective;},get camera(){return cameraMode;},get active(){return active;},get replaying(){return !!replay;},startReplay,endReplay,
-  start(options={},session=null){more=false;$('game-ui').dataset.more='false';writeHudAttribute($('game-more'),'aria-expanded','false');writeHudAttribute($('game-more'),'aria-label','展开比赛设置');network=session;trainingCameraChoice='close';lastNetworkPacket=null;pausedVisualKey='';networkStatusKey='';uiTime=0;replay=null;recorder.reset();document.body.classList.remove('game-replay');stadium.resetMatchEffects?.();config=matchOptions({...config,...options});saveMatchOptions(storage,config);simulation=network?createOnlineSimulation(network,{...settings,...config}):options.training?createFootballTraining({...settings,...config,drill:options.training,records,shotKind:simulation.state.shotKind}):createFootballSimulation({...settings,...config,duration:config.rules.duration,selections:{home:config.selection},shotKind:simulation.state.shotKind,allowTacticalStyles:true});active=true;pending=true;failed=false;lastEvent=0;worldTime=0;cameraTime=0;penaltyControls.clear();clearInput();view.setEnabled(true);document.body.classList.add('game-active');write('game-ui','hidden',false);setView('third');render();},
+  start(options={},session=null){write('game-invite-link','value','');write('game-invite-link','hidden',true);more=false;$('game-ui').dataset.more='false';writeHudAttribute($('game-more'),'aria-expanded','false');writeHudAttribute($('game-more'),'aria-label','展开比赛设置');network=session;trainingCameraChoice='close';lastNetworkPacket=null;pausedVisualKey='';networkStatusKey='';uiTime=0;replay=null;recorder.reset();document.body.classList.remove('game-replay');stadium.resetMatchEffects?.();config=matchOptions({...config,...options});saveMatchOptions(storage,config);simulation=network?createOnlineSimulation(network,{...settings,...config}):options.training?createFootballTraining({...settings,...config,drill:options.training,records,shotKind:simulation.state.shotKind}):createFootballSimulation({...settings,...config,duration:config.rules.duration,selections:{home:config.selection},shotKind:simulation.state.shotKind,allowTacticalStyles:true});active=true;pending=true;failed=false;lastEvent=0;worldTime=0;cameraTime=0;penaltyControls.clear();clearInput();view.setEnabled(true);document.body.classList.add('game-active');write('game-ui','hidden',false);setView('third');render();},
   ready(){pending=false;failed=false;simulation.ready?.();visualDirty=true;render();},fail(){pending=false;failed=true;render();},
   exit(keepNetwork=false){simulation.dispose?.({keepSession:keepNetwork});network=null;replay=null;writeHudData(document.body,'gameReplay','false');recorder.reset();document.body.classList.remove('game-replay');write('game-replay-panel','hidden',true);active=false;pending=false;if(squadEditing)getSquadEditor().close();penaltyControls.clear();clearInput();view.setEnabled(false);trainingView.setEnabled(false);writeHudData(document.body,'gameTraining','');write('game-ui','hidden',true);$('game-help-dialog').close();document.body.classList.remove('game-active');delete document.body.dataset.gamePhase;delete document.body.dataset.tacticalStyle;},
   showTeam,clearInput,flushInput,setPaused(value){simulation.setPaused(value);if(value)clearInput();render();},setControlMode,cycleShotKind,setView,setCamera,cycleCamera,showHelp,action,beginCharge,releaseCharge,cancelCharge,

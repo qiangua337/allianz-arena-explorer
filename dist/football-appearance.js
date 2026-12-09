@@ -135,6 +135,8 @@ function drawJerseyPanels(c){
   c.bezierCurveTo(center+26,neckDepth,center+55,neckDepth-11,center+64,86);
   c.strokeStyle='rgba(25,13,18,.52)';c.lineWidth=24;c.stroke();
   c.strokeStyle='rgba(250,241,237,.24)';c.lineWidth=5;c.stroke();
+  // Keep the collar seam legible in the close camera, using the kit's own atlas.
+  c.strokeStyle='rgba(255,239,232,.32)';c.lineWidth=2;c.setLineDash([3,5]);c.stroke();c.setLineDash([]);
   for(const edge of[offset,offset+478]){
    c.fillStyle='rgba(19,8,12,.24)';c.fillRect(edge,170,34,390);
    c.fillStyle='rgba(255,248,244,.26)';c.fillRect(edge+(edge===offset?24:7),170,4,390);

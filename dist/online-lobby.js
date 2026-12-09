@@ -4,7 +4,23 @@ import {createOnlineSession,requestOnlineSeat} from './online-client.js';
 import {roomCode,validRoomCode} from './online-protocol.js';
 import {footballClubs,footballTeam} from './football-teams.js';
 export function onlineInvite(code){const link=new URL(location.href);link.search='?place=pitch&night=1&experience=football&room='+code;link.hash='';return link.href;}
-export async function copyOnlineInvite(session,toast){try{await navigator.clipboard.writeText(onlineInvite(session.code));toast?.('邀请链接已复制，发给朋友即可');return true;}catch{toast?.('请复制房间码：'+session.code);return false;}}
+export async function copyOnlineInvite(session,field,toast){
+ const link=onlineInvite(session.code);
+ field.value=link;
+ try{
+  await navigator.clipboard.writeText(link);
+  if(field.value===link){field.hidden=true;toast?.('邀请链接已复制，发给朋友即可');}
+  return true;
+ }catch{
+  if(field.value===link){
+   field.hidden=false;
+   field.focus();
+   field.select();
+   toast?.('请手动复制选中的邀请链接');
+  }
+  return false;
+ }
+}
 
 export function onlineRoomFromInput(value){
  const text=String(value??'').trim(),code=roomCode(text);
@@ -118,6 +134,7 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen}){
  function releaseSession(leave=false){
   const previous=session;
   unsubscribe?.();unsubscribe=null;session=null;enteredSession=null;clubPickerOpen=null;
+  const field=$('online-invite-link');field.value='';field.hidden=true;
   if(leave)previous?.leave();
   else previous?.close();
  }
@@ -188,7 +205,7 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen}){
   if(!code)return;
   e.preventDefault();showInvite(code);
  };
- $('online-copy').onclick=()=>session&&copyOnlineInvite(session,toast);
+ $('online-copy').onclick=()=>session&&copyOnlineInvite(session,$('online-invite-link'),toast);
  $('online-leave').onclick=()=>{
   operation++;busy=false;releaseSession(true);
   statusMessage='已离开，可创建新的房间。';render();

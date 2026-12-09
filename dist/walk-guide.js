@@ -105,8 +105,12 @@ export function buildWalkGuide(scene,geometry,{obstacles={},onChoose,onSelect,on
   const degrees=Math.round(angle*90/Math.PI)*2;
   writeHudProperty(arrow.style,'transform',degrees?`rotate(${degrees}deg)`:'none');
  }
+ let refreshedYaw,refreshedMode,refreshedEyeHeight;
  function refresh(yaw=lastYaw){
   lastYaw=yaw;
+  refreshedYaw=yaw;
+  refreshedMode=lastMode;
+  refreshedEyeHeight=eyeHeight;
   writeHudProperty(panel,'hidden',suppressed||tourPaused||lastMode!=='walk'&&!selected);
   group.visible=!suppressed&&!tourPaused&&lastMode==='walk'&&!blocked&&!arrived;
   const p=feet(lastPosition),walking=lastMode==='walk';
@@ -186,6 +190,7 @@ export function buildWalkGuide(scene,geometry,{obstacles={},onChoose,onSelect,on
  }
  function update(position,yaw,dt,mode,currentEyeHeight=EYE_HEIGHT){
   const turned=yaw!==lastYaw;
+  const viewChanged=mode!==refreshedMode||currentEyeHeight!==refreshedEyeHeight;
   eyeHeight=currentEyeHeight;lastPosition.copy(position);lastMode=mode;lastYaw=yaw;
   if(suppressed||tourPaused){panel.hidden=true;group.visible=false;return;}
   timer+=dt;planClock+=dt;
@@ -200,7 +205,7 @@ export function buildWalkGuide(scene,geometry,{obstacles={},onChoose,onSelect,on
   // Static route clearance cannot change when the visitor only turns on the
   // spot. Moving doors are excluded from these path checks.
   const shouldReplan=planClock>1.2&&!arrived&&!samePosition(lastPlannedPosition,p);
-  if(!shouldReplan&&samePosition(lastCheckedPosition,p)){refresh(yaw);return;}
+  if(!shouldReplan&&samePosition(lastCheckedPosition,p)){if(viewChanged||yaw!==refreshedYaw)refresh(yaw);return;}
   // A visitor may take another open aisle instead of visiting every old node.
   // Arrival still requires the same floor and an unobstructed final segment.
   const destination=tourNodes[goal],remaining=Math.hypot(p.x-destination.x,p.z-destination.z);

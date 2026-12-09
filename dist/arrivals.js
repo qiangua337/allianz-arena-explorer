@@ -1,7 +1,7 @@
 import {tourNodes,tourGoals} from './tour-route.js';
 import {EYE_HEIGHT,floorHeight} from './navigation.js';
 
-export const normalizeDestination=id=>id==='exterior'?'entrance':tourGoals[id]?id:'arcade';
+export const normalizeDestination=id=>id==='exterior'?'entrance':Object.hasOwn(tourGoals,id)?id:'arcade';
 export function destinationArrival(id,geometry){
  const goal=normalizeDestination(id),n=tourNodes[goal],point={x:n.x,y:n.y,z:n.z};
  if(goal==='lounge')point.x=93;

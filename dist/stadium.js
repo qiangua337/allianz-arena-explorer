@@ -226,7 +226,10 @@ export function buildStadium(scene){
     if(upperEntrance&&r>22)break;
     const t=j/48*TAU,p=upperEntrance?upperAislePoint(r):superpoint(tier.a+r*tier.depth+.25,tier.b+r*tier.depth+.25,t,3.35),n=supernormal(tier.a,tier.b,t,3.35),yaw=Math.atan2(n.x,n.z),y=tier.y+r*rise;
     if(ti===0&&bowlOpening(p.x,p.z,r)){previous.fill(null);continue;}
-    batch.add(1.05,.08,tier.depth+.1,p.x,y+.045,p.z,concrete,yaw);batch.add(.96,.012,.035,p.x-n.x*(tier.depth/2-.03),y+.093,p.z-n.z*(tier.depth/2-.03),steel,yaw);
+    batch.add(1.05,.08,tier.depth+.1,p.x,y+.045,p.z,concrete,yaw);
+    // Wide anti-slip stair nosing also reads as a tread edge at night.
+    const edge=tier.depth/2-.052;
+    batch.add(.96,.012,.076,p.x-n.x*edge,y+.093,p.z-n.z*edge,steel,yaw);
     if(r%4===0||r===(upperEntrance?22:tier.rows-1))for(let side=0;side<2;side++){
      const offset=side?.43:-.43,x=p.x+n.z*offset,z=p.z-n.x*offset,point=v(x,y+.96,z);batch.add(.028,.90,.028,x,y+.48,z,steel);if(previous[side])beam(aisleRails,previous[side],point,.025,steel,6);previous[side]=point;
     }

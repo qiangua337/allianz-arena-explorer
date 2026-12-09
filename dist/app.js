@@ -70,7 +70,7 @@ let building,lightBudget,interactions,serviceRooms,serviceDoorColliders,staticWa
 let visualAssets,renderer,scene,camera,controls,stadium,world,interiors,walkGuide,sky,stars,dayLight,arenaFill,hemi,ambient;
 let active='exterior',mode='orbit',night=false,environmentRequest=0,transition=null,tourOn=false,tourElapsed=0,tourIndex=0,toastTimer;
 let yaw=0,pitch=0,dragging=false,lastPointer=null,walkReady=false,clock={time:performance.now(),getDelta(){const now=performance.now(),d=(now-this.time)/1000;this.time=now;return d;}},elapsed=0,frames=0,lastPerf=0,frameMs=0;
-let desiredEye=EYE_HEIGHT,walkFeet=null,pointerLockPending=false,seatStanding=null;const keys=new Set(),moveFlags=new Set(),movementPointers=new Map();const forward=v(),right=v(),step=v(),temp=v(),walkPosition=v();const ray=new THREE.Raycaster();
+let desiredEye=EYE_HEIGHT,walkFeet=null,pointerLockPending=false,seatStanding=null;const keys=new Set(),moveFlags=new Set(),movementPointers=new Map();const forward=v(),right=v(),step=v(),temp=v(),walkPosition=v();const ray=new THREE.Raycaster();let keyboardChargeKey=null,releasedShotAim=null;
 const mediaReduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touchAxes={x:0,y:0};let touchSprint=false,joystickPointer=null;
 // Orbit previews must never become the starting point of a walking route.
@@ -94,7 +94,7 @@ export async function startArena({hub, initial, nightAtStart}){
  arenaFill=new THREE.DirectionalLight(0xdce7f5,.25);arenaFill.position.set(130,110,-150);scene.add(arenaFill);buildSky();
  $('load-status').textContent='正在加载材质与环境光…';const assetResults=await Promise.all([loadBrandAssets(),loadVisualAssets(renderer,{night:nightAtStart,progress:(n,total)=>{$('load-status').textContent='正在加载材质与环境光 '+n+' / '+total;}})]);visualAssets=assetResults[1];if(visualAssets.environments.indoor)setMaterialEnvironment(visualAssets.environments.indoor);else prepareMaterialLighting(renderer);document.body.dataset.surfaceResolution=visualAssets.resolution;document.body.dataset.assetFailures=visualAssets.failed.length;
  world=buildWorld(scene);stadium=buildStadium(scene);interiors=buildInteriors(scene,stadium.circulation);
- walkGeometry={tiers:stadium.tiers,rooms:roomSpecs};building=buildWalkBuilding(scene);serviceRooms=buildServiceRooms(scene);walkGuide=buildWalkGuide(scene,walkGeometry,{obstacles:{world:world.colliders,building:building.colliders,interiors:interiors.colliders,circulation:stadium.circulation.colliders,service:serviceRooms.walls},onChoose:()=>setNavOpen(true),onSelect:id=>{stopTour();goPlace(id,false);},onWalk:followDestination,onTeleport:teleportToDestination,onContinue:advanceWalkingTourFromGuide,onOrient:faceWalkWaypoint,nextDestination:upcomingWalkDestination});interactions=buildInteractions(scene,interiors,{toast,serviceRooms,navigate:id=>goPlace(id),setEye:y=>desiredEye=y,seats:stadium.seatPositions,onSit:seatIntoView,onStand:standFromSeat,onFocusSeat:focusArenaSeat,showInfo:showInteractiveInfo});lightBudget=buildLightBudget(scene);matchday=buildMatchdayExperience({scene,stadium,reducedMotion:mediaReduced,mobile:innerWidth<=1024,toast,onBegin:beginMatchday,onPose:applyEntrancePose,onFinish:finishMatchdayEntrance,onVisitBench:visitMatchdayBench,onGameCamera:applyGameCamera,onGameView:updateGameView,onReadGameInput:()=>gameInput(0),getGameRenderCamera:()=>qualityMode==='high'?null:camera,onExit:restoreFromMatchday,onPrepare:root=>{applySurfaceQuality(root,qualityMode);return renderer.compileAsync(root,camera,scene);},onPause:value=>{clearWalkInput();setWalkReady(!value);}});
+ walkGeometry={tiers:stadium.tiers,rooms:roomSpecs};building=buildWalkBuilding(scene);serviceRooms=buildServiceRooms(scene);walkGuide=buildWalkGuide(scene,walkGeometry,{obstacles:{world:world.colliders,building:building.colliders,interiors:interiors.colliders,circulation:stadium.circulation.colliders,service:serviceRooms.walls},onChoose:()=>setNavOpen(true),onSelect:id=>{stopTour();goPlace(id,false);},onWalk:followDestination,onTeleport:teleportToDestination,onContinue:advanceWalkingTourFromGuide,onOrient:faceWalkWaypoint,nextDestination:upcomingWalkDestination});interactions=buildInteractions(scene,interiors,{toast,serviceRooms,navigate:id=>goPlace(id),setEye:y=>desiredEye=y,seats:stadium.seatPositions,onSit:seatIntoView,onStand:standFromSeat,onFocusSeat:focusArenaSeat,showInfo:showInteractiveInfo});lightBudget=buildLightBudget(scene);matchday=buildMatchdayExperience({scene,stadium,reducedMotion:mediaReduced,mobile:innerWidth<=1024,toast,onBegin:beginMatchday,onPose:applyEntrancePose,onFinish:finishMatchdayEntrance,onVisitBench:visitMatchdayBench,onGameCamera:applyGameCamera,onGameView:updateGameView,onReadGameInput:gameActionInput,getGameRenderCamera:()=>qualityMode==='high'?null:camera,onExit:restoreFromMatchday,onPrepare:root=>{applySurfaceQuality(root,qualityMode);return renderer.compileAsync(root,camera,scene);},onPause:value=>{clearWalkInput();setWalkReady(!value);}});
  matchday.setQuality(qualityMode,qualityScale);visualAssets.registerOutdoor(world.group,stadium.root);applyArchitecturalUV(stadium.root);applyArchitecturalUV(stadium.circulation.root);applyArchitecturalUV(interiors.root);applyArchitecturalUV(building.root);applyArchitecturalUV(world.group);installInteriorShading(interiors.root);installInteriorShading(stadium.circulation.root,{publicOnly:true});
  staticWalkCollision=indexWalkWalls([...serviceRooms.walls,...building.colliders,...interiors.colliders,...world.colliders,...stadium.circulation.colliders]);
  serviceDoorColliders=serviceRooms.colliders.filter(collider=>collider.dynamicDoor);
@@ -102,22 +102,25 @@ export async function startArena({hub, initial, nightAtStart}){
  setExplorationMatchMode=suspendExplorationRoots([building.root,stadium.circulation.root]);
  setObscuredExploration=suspendExplorationRoots([interiors.root,serviceRooms.root]);
  setObscuredGrounds=suspendExplorationRoots([world.group]);
- freezeArchitecture(world.group,[world.rotor]);freezeArchitecture(stadium.root,[stadium.matchBall]);freezeArchitecture(stadium.circulation.root);freezeArchitecture(interiors.root);freezeArchitecture(building.root);destinationMenu=buildDestinationMenu({onDismiss:()=>setNavOpen(false)});buildHotspots();bindUI();setNavOpen(false);document.body.dataset.mode=mode;setDayNight(nightAtStart);applySurfaceQuality(scene,qualityMode);clock.time=performance.now();document.body.dataset.version='11.3.4';document.body.dataset.seats=stadium.seatCount;document.body.dataset.panels=stadium.panelCount;
- const requestedPlace=initial.get('place'),requestedTour=walkingTourFromSearch(initial);
+ freezeArchitecture(world.group,[world.rotor]);freezeArchitecture(stadium.root,[stadium.matchBall]);freezeArchitecture(stadium.circulation.root);freezeArchitecture(interiors.root);freezeArchitecture(building.root);destinationMenu=buildDestinationMenu({onDismiss:()=>setNavOpen(false)});buildHotspots();bindUI();setNavOpen(false);document.body.dataset.mode=mode;setDayNight(nightAtStart);applySurfaceQuality(scene,qualityMode);clock.time=performance.now();document.body.dataset.version='11.3.5';document.body.dataset.seats=stadium.seatCount;document.body.dataset.panels=stadium.panelCount;
+ const placeId=initial.get('place'),requestedPlace=Object.hasOwn(places,placeId)||Object.hasOwn(tourGoals,placeId)?placeId:null,requestedTour=walkingTourFromSearch(initial);
  if(requestedTour||initial.get('view')==='walk'){
-  const place=requestedPlace&&(places[requestedPlace]||tourGoals[requestedPlace])?requestedPlace:requestedTour?.stops[0]||'arcade';
+  const place=requestedPlace||requestedTour?.stops[0]||'arcade';
   const saved=restoreWalkCheckpoint(initial,place,requestedTour?.id);
   if(requestedTour&&!saved)startWalkingTour(requestedTour.id);
   else{
-   setMode('walk',{place});
+   setMode('walk',{place,announce:false});
    if(saved){
     const goal=normalizeDestination(place),threshold=tourNodes.upperThreshold;
     const stoppedOnBridge=goal==='upperStands'&&Math.abs(saved.feet-threshold.y)<.9&&
      Math.hypot(saved.x-threshold.x,saved.z-threshold.z)<2.4;
     walkGuide.restoreState({goal,selected:true,collapsed:saved.collapsed,arrived:saved.arrived&&!stoppedOnBridge},navigationPosition());
+   }else if(requestedPlace&&!initial.has('room')&&!initial.has('experience')){
+    const arrival=destinationArrival(place,walkGeometry);
+    if(!blocked(arrival.position[0],arrival.position[2],arrival.position[1]))placeWalkArrival(arrival);
    }
   }
- }else if(requestedPlace&&(places[requestedPlace]||tourGoals[requestedPlace]))goPlace(requestedPlace,false);
+ }else if(requestedPlace)goPlace(requestedPlace,false);
  $('load-status').textContent='正在准备室内与室外画面…';await renderer.compileAsync(scene,camera);document.body.dataset.ready='true';clock.time=performance.now();renderer.setAnimationLoop(render);
  window.addEventListener('resize',resize);canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('图形上下文已暂停，请重新加载页面恢复。');});
  return arenaEntry;
@@ -258,6 +261,13 @@ function gameInput(dt){
  if(penalty)input.penaltyAimAxis={x:THREE.MathUtils.clamp(side,-1,1),y:THREE.MathUtils.clamp(forward,-1,1)};
  return input;
 }
+function gameActionInput(action){
+ const live=gameInput(0);
+ if(action!=='shoot'||!releasedShotAim)return live;
+ const {time,aim,player}=releasedShotAim;releasedShotAim=null;
+ if(performance.now()-time>120||player!==matchday.gameState.controlledId||Math.hypot(live.x,live.z)>.05)return live;
+ return{...live,x:aim.x,z:aim.z};
+}
 function applyEntrancePose(sample,{instant=false,dt=.016}={}){
  camera.position.x=sample.x;camera.position.z=sample.z;const y=sample.feet+EYE_HEIGHT+sample.bob;camera.position.y=instant?y:THREE.MathUtils.damp(camera.position.y,y,18,dt);walkFeet=sample.feet;desiredEye=EYE_HEIGHT;yaw=sample.yaw;pitch=sample.pitch;camera.rotation.set(pitch,yaw,0,'YXZ');if(Math.abs(camera.fov-sample.fov)>.02){camera.fov=sample.fov;camera.updateProjectionMatrix();}if(instant)walkGuide.setGoal('pitch',camera.position);frameBudget.invalidate();
 }
@@ -267,7 +277,7 @@ function restoreFromMatchday(){
  const saved=matchSnapshot;if(!saved)return;matchSnapshot=null;walkingTour.restore(saved.tour);clearWalkInput();touchSprint=false;$('touch-sprint').setAttribute('aria-pressed','false');if(mode!==saved.mode)setMode(saved.mode,{place:saved.active});goPlace(saved.active,false);camera.position.copy(saved.position);camera.quaternion.copy(saved.quaternion);camera.fov=saved.fov;camera.updateProjectionMatrix();controls.target.copy(saved.target);if(mode==='orbit')controls.update();yaw=saved.yaw;pitch=saved.pitch;walkFeet=saved.walkFeet;desiredEye=saved.desiredEye;walker.position.copy(saved.walker.position);Object.assign(walker,{yaw:saved.walker.yaw,pitch:saved.walker.pitch,visited:saved.walker.visited});setDayNight(saved.night);$('roof').checked=saved.roof;stadium.roof.visible=saved.roof;stadium.circulation.setRoof(saved.roof);interiors.setRoof(saved.roof);document.querySelector('.minimap').hidden=!saved.map;$('map-toggle').setAttribute('aria-expanded',String(saved.map));document.body.classList.toggle('hud-hidden',saved.hud);$('toggle-hud').setAttribute('aria-pressed',String(saved.hud));$('toggle-hud').setAttribute('aria-label',saved.hud?'显示界面':'隐藏界面');walkGuide.setSuppressed(false);walkGuide.restoreState(saved.guide,navigationPosition(),desiredEye);setWalkReady(saved.ready);controls.enabled=mode==='orbit';for(const[id,on]of[['orbit-mode',mode==='orbit'],['walk-mode',mode==='walk']]){$(id).classList.toggle('active',on);$(id).setAttribute('aria-pressed',String(on));}$('crosshair').hidden=mode!=='walk';updateLocationURL();frameBudget.invalidate();
 }
 
-function goPlace(id,animate=true){
+function goPlace(id,animate=true,{announce=true}={}){
  if(matchday?.playing&&!matchStarting){toast('请先退出球赛，再继续参观。');return;}
  if(matchday?.cinematic&&!matchStarting)matchday.stopFollowing();
  const tour=walkingTour.state();
@@ -275,10 +285,10 @@ function goPlace(id,animate=true){
  const p=places[id]||(tourGoals[id]?{...(id==='entrance'?places.exterior:places.stands),title:tourGoals[id]}:null);if(!p)return;setNavOpen(false);clearWalkInput();active=id;document.body.dataset.place=id;document.querySelectorAll('.location').forEach(b=>{const on=b.dataset.place===id;b.classList.toggle('active',on);b.setAttribute('aria-current',on?'location':'false');});$('place-title').textContent=p.title;$('place-tag').textContent=p.tag;$('place-desc').textContent=p.desc;$('accuracy-tag').textContent=p.accuracy;
  walkGuide.setGoal(normalizeDestination(id),navigationPosition(),mode==='walk'?desiredEye:EYE_HEIGHT);
  walkGuide.setTourPaused(tour?.paused===true&&tour.goal===walkGuide.getGoal());
- if(mode==='walk'){setWalkReady(true);canvas.focus({preventScroll:true});transition=null;if(!matchStarting)toast('已设置步行路线：'+(tourGoals[id]||p.title)+(detour?' · 原导览已保留':''));}else{
+ if(mode==='walk'){setWalkReady(true);canvas.focus({preventScroll:true});transition=null;if(announce&&!matchStarting)toast('已设置步行路线：'+(tourGoals[id]||p.title)+(detour?' · 原导览已保留':''));}else{
   controls.maxPolarAngle=roomSpecs[id]||id==='tunnel'||id==='concourse'?Math.PI*.8:Math.PI*.61;
   const dest=v(...p.pos),target=v(...p.target);if(animate&&!mediaReduced&&!roomSpecs[id]&&id!=='tunnel'&&id!=='concourse'){transition={from:camera.position.clone(),to:dest,startTarget:controls.target.clone(),target,time:0,duration:1.65};}else{camera.position.copy(dest);controls.target.copy(target);controls.update();transition=null;}
-  if(!tourOn&&!matchStarting)toast('已选择：'+(tourGoals[id]||p.title)+' · 可步行或传送');
+  if(announce&&!tourOn&&!matchStarting)toast('已选择：'+(tourGoals[id]||p.title)+' · 可步行或传送');
  }
  walkGuide.update(navigationPosition(),mode==='walk'?yaw:walker.yaw,.12,mode,mode==='walk'?desiredEye:EYE_HEIGHT);
  $('autorotate').checked=false;controls.autoRotate=false;updateLocationURL();
@@ -293,7 +303,7 @@ function seatIntoView(session){
 function standFromSeat(session){
  camera.position.copy(session.standingPosition);walkFeet=seatStanding?.feet??floorAt(camera.position.x,camera.position.z);desiredEye=seatStanding?.eye??EYE_HEIGHT;camera.position.y=walkFeet+desiredEye;seatStanding=null;walkGuide.setSuppressed(false);document.body.dataset.seated='false';frameBudget.invalidate();
 }
-function clearWalkInput(){smoothInput.x=smoothInput.z=0;keys.clear();moveFlags.clear();movementPointers.clear();touchAxes.x=touchAxes.y=0;joystickPointer=null;if($('joystick-thumb'))$('joystick-thumb').style.transform='none';dragging=false;lastPointer=null;document.body.classList.remove('looking');}
+function clearWalkInput(){smoothInput.x=smoothInput.z=0;keys.clear();moveFlags.clear();movementPointers.clear();touchAxes.x=touchAxes.y=0;joystickPointer=null;keyboardChargeKey=releasedShotAim=null;if($('joystick-thumb'))$('joystick-thumb').style.transform='none';dragging=false;lastPointer=null;document.body.classList.remove('looking');}
 function setNavOpen(open){if(open&&matchday?.playing)return;$('explore').hidden=!open;$('nav-trigger').setAttribute('aria-expanded',String(open));$('guide-goal').setAttribute('aria-expanded',String(open));document.body.classList.toggle('nav-open',open);destinationMenu?.setOpen(open);if(open){setMapOpen(false);clearWalkInput();if(document.pointerLockElement===canvas)document.exitPointerLock?.();}}
 function setMapOpen(open){
  if(open&&matchday?.playing)return;
@@ -310,7 +320,7 @@ function toggleMap(){setMapOpen($('arena-map-panel').hidden);}
 function toggleHUD(){if(matchday?.playing)return;setNavOpen(false);const hidden=document.body.classList.toggle('hud-hidden');$('toggle-hud').setAttribute('aria-pressed',String(hidden));$('toggle-hud').setAttribute('aria-label',hidden?'显示界面':'隐藏界面');}
 function setWalkReady(ready){walkReady=mode==='walk'&&ready;document.body.dataset.walking=String(walkReady);$('walk-prompt').hidden=mode!=='walk'||walkReady;if(!walkReady)clearWalkInput();}
 function updateLookHint(){const locked=document.pointerLockElement===canvas;document.body.dataset.look=locked?'locked':'drag';const label=$('look-hint'),button=$('lock-pointer');if(label)label.textContent=locked?'移动鼠标转头':'按住画面转头 · Q/E 转向 · PgUp/PgDn 抬头低头';if(button){button.textContent=locked?'释放鼠标':'锁定鼠标';button.disabled=pointerLockPending;}}
-function setMode(next,{place}={}){
+function setMode(next,{place,announce=true}={}){
  if(matchday?.playing){clearWalkInput();matchday.setGameView(next==='walk'?'first':'third');return;}
  if(matchday?.cinematic&&!matchStarting)matchday.stopFollowing();
  if(!camera)return;if(next===mode){if(next==='walk')beginWalk();return;}
@@ -318,7 +328,7 @@ function setMode(next,{place}={}){
  mode=next;document.body.dataset.mode=next;transition=null;clearWalkInput();setNavOpen(false);controls.enabled=next==='orbit';controls.autoRotate=false;$('autorotate').checked=false;
  $('orbit-mode').classList.toggle('active',next==='orbit');$('walk-mode').classList.toggle('active',next==='walk');$('orbit-mode').setAttribute('aria-pressed',String(next==='orbit'));$('walk-mode').setAttribute('aria-pressed',String(next==='walk'));$('movement').hidden=next!=='walk';$('crosshair').hidden=next!=='walk';
  if(next==='walk'){
-  stopTour();camera.fov=66;camera.updateProjectionMatrix();$('hint').innerHTML='<span>WASD 移动 · Shift 加速</span><i></i><span id="look-hint">按住画面转头 · Q/E 转向 · PgUp/PgDn 抬头低头</span><i></i><button id="lock-pointer">锁定鼠标</button><i></i><button id="entrance">回到正门</button>';$('lock-pointer').onclick=lockMouse;$('entrance').onclick=spawnEntrance;camera.position.copy(walker.position);walkFeet=walker.position.y-EYE_HEIGHT;yaw=walker.yaw;pitch=walker.pitch;camera.rotation.set(pitch,yaw,0,'YXZ');desiredEye=EYE_HEIGHT;goPlace(place||((active==='exterior'&&!walker.visited)?'arcade':walkGuide.getGoal()),false);updateLookHint();
+  stopTour();camera.fov=66;camera.updateProjectionMatrix();$('hint').innerHTML='<span>WASD 移动 · Shift 加速</span><i></i><span id="look-hint">按住画面转头 · Q/E 转向 · PgUp/PgDn 抬头低头</span><i></i><button id="lock-pointer">锁定鼠标</button><i></i><button id="entrance">回到正门</button>';$('lock-pointer').onclick=lockMouse;$('entrance').onclick=spawnEntrance;camera.position.copy(walker.position);walkFeet=walker.position.y-EYE_HEIGHT;yaw=walker.yaw;pitch=walker.pitch;camera.rotation.set(pitch,yaw,0,'YXZ');desiredEye=EYE_HEIGHT;goPlace(place||((active==='exterior'&&!walker.visited)?'arcade':walkGuide.getGoal()),false,{announce});updateLookHint();
  }else{
   document.exitPointerLock?.();setWalkReady(false);camera.fov=48;camera.updateProjectionMatrix();$('hint').innerHTML='<span>↔ 拖动环绕</span><i></i><span>⌕ 滚轮缩放</span><i></i><button id="reset">↺ 重置视角</button>';$('reset').onclick=()=>goPlace(active);goPlace(active,false);
  }
@@ -339,9 +349,13 @@ function faceWalkWaypoint(target){
 function teleportToDestination(id=walkGuide.getGoal()){
  if(matchday?.playing)return;
  const arrival=destinationArrival(id,walkGeometry);stopTour();if(mode!=='walk')setMode('walk',{place:arrival.goal});
+ placeWalkArrival(arrival);
+ toast('已传送到：'+tourGoals[arrival.goal]);
+}
+function placeWalkArrival(arrival){
  clearWalkInput();interactions.stand();desiredEye=EYE_HEIGHT;transition=null;camera.position.fromArray(arrival.position);walkFeet=arrival.feet;camera.lookAt(v(...arrival.look));syncAngles();
- goPlace(arrival.goal,false);walkGuide.arrive(arrival.goal,camera.position);walker.position.copy(camera.position);walker.yaw=yaw;walker.pitch=pitch;walker.visited=true;
- beginWalk();toast('已传送到：'+tourGoals[arrival.goal]);
+ goPlace(arrival.goal,false,{announce:false});walkGuide.arrive(arrival.goal,camera.position);walker.position.copy(camera.position);walker.yaw=yaw;walker.pitch=pitch;walker.visited=true;
+ beginWalk();frameBudget.invalidate();
 }
 function beginWalk(){if(mode!=='walk'||matchday?.playing&&matchday.paused)return;setNavOpen(false);setWalkReady(true);canvas.focus({preventScroll:true});updateLookHint();}
 async function lockMouse(){
@@ -725,12 +739,16 @@ function bindUI(){
   if(mode!=='walk'||matchday?.playing&&matchday.paused)return;
   e.preventDefault();
   if(joystickPointer!==null)return;
-  beginWalk();joystickPointer=e.pointerId;
+  beginWalk();joystickPointer=e.pointerId;releasedShotAim=null;
   joystickBounds=undefined;thumbX=thumbY=0;joystick.setPointerCapture(e.pointerId);steer(e);
  });
  joystick.addEventListener('pointermove',e=>{if(e.pointerId===joystickPointer){e.preventDefault();steer(e);}});
  const releaseJoystick=e=>{
   if(e.pointerId!==joystickPointer)return;
+  if(e.type==='pointerup'&&e.pointerType==='touch'&&matchday?.playing&&matchday.gameState.chargePower>0&&
+    !penaltyContext(matchday.gameState)&&Math.hypot(touchAxes.x,touchAxes.y)>.12){
+   releasedShotAim={time:performance.now(),aim:gameInput(0),player:matchday.gameState.controlledId};
+  }
   touchAxes.x=touchAxes.y=0;joystickPointer=null;joystickBounds=undefined;thumbX=thumbY=0;thumb.style.transform='none';
   matchday?.flushGameInput();
  };
@@ -822,7 +840,7 @@ function bindUI(){
    if(penalty&&movement)matchday.nudgeGamePenaltyAim();
    if(movement&&matchday.online)matchday.flushGameInput();
    if(penalty&&code==='KeyX')matchday.centerGamePenaltyAim();
-   if(code==='KeyK'||code==='KeyF')matchday.beginGameCharge(e.timeStamp);const action={KeyJ:'pass',KeyL:'through',Space:'tackle',KeyQ:'switch'}[code];if(action)matchday.gameAction(action,{direction:gameInput(0)});if(code==='KeyZ')matchday.cycleShotKind();if(code==='KeyC')matchday.cycleGameCamera();if(code==='KeyG')matchday.cheer();if(!penalty&&(code==='KeyV'||code==='KeyP'))matchday.setGameView(matchday.gameView==='first'?'third':'first');if(code==='KeyN'){setDayNight(!night);updateLocationURL();}return;
+   if((code==='KeyK'||code==='KeyF')&&matchday.beginGameCharge(e.timeStamp))keyboardChargeKey=code;const action={KeyJ:'pass',KeyL:'through',Space:'tackle',KeyQ:'switch'}[code];if(action)matchday.gameAction(action,{direction:gameInput(0)});if(code==='KeyZ')matchday.cycleShotKind();if(code==='KeyC')matchday.cycleGameCamera();if(code==='KeyG')matchday.cheer();if(!penalty&&(code==='KeyV'||code==='KeyP'))matchday.setGameView(matchday.gameView==='first'?'third':'first');if(code==='KeyN'){setDayNight(!night);updateLocationURL();}return;
   }
   if(matchday?.cinematic){if(code==='Escape'||code==='Space')matchday.setPaused(!matchday.paused);if(movement||code==='Space'||code==='Escape')e.preventDefault();return;}if(code==='Escape'){if(!$('arena-map-panel').hidden){setMapOpen(false);$('map-toggle').focus({preventScroll:true});return;}if(!$('explore').hidden){setNavOpen(false);canvas.focus({preventScroll:true});}else if(mode==='walk'){document.exitPointerLock?.();setWalkReady(false);}return;}
   if(mode==='walk'&&['PageUp','PageDown'].includes(code)){e.preventDefault();if(!walkReady)beginWalk();pitch=THREE.MathUtils.clamp(pitch+(code==='PageUp'?.12:-.12),-1.44,1.44);camera.rotation.set(pitch,yaw,0,'YXZ');frameBudget.invalidate();return;}
@@ -834,7 +852,7 @@ function bindUI(){
   const code=keyCode(e),wasHeld=keys.delete(code);
   if(!matchday?.playing)return;
   if(wasHeld&&matchday.online)matchday.flushGameInput();
-  if(code==='KeyK'||code==='KeyF')matchday.releaseGameCharge(null,e.timeStamp);
+  if(code===keyboardChargeKey){keyboardChargeKey=null;matchday.releaseGameCharge(null,e.timeStamp);}
  });
  $('info-dialog').addEventListener('close',()=>{if(mode==='walk')beginWalk();});
  map.addEventListener('click',e=>{if(!lastMapView)return;const r=map.getBoundingClientRect(),point={x:(e.clientX-r.left)/r.width*map.width,y:(e.clientY-r.top)/r.height*map.height},id=mapDestinationAt(lastMapView,point);if(id)chooseMapPlace(id);else toast('点击地图上的地点圆点，选择步行目的地。');});

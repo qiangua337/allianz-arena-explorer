@@ -12,6 +12,7 @@ const body=document.body;
 const overlay=document.getElementById('loading');
 const status=document.getElementById('load-status');
 const actions=document.getElementById('load-actions');
+const retryButton=document.getElementById('load-retry');
 // Reload a partially constructed WebGL scene in a fresh document, returning
 // to the chosen activity. The retry belongs only to this history entry.
 const retry=history.state?.arenaRetry;
@@ -37,20 +38,24 @@ function enter(mode){
  }
  if(loading){
   if(body.dataset.startup==='error')queueMicrotask(retryScene);
+  else if(body.dataset.startup==='home')body.dataset.startup='loading';
   return;
  }
  body.dataset.startup='loading';
- loading=import('./app.js?v=11304')
+ actions.hidden=false;
+ retryButton.hidden=true;
+ loading=import('./app.js?v=11305')
   .then(({startArena})=>startArena({hub,initial,nightAtStart:night}))
   .then(api=>{
    arena=api;
+   const applied=arena.getSettings();
+   if(applied.quality!==preferences.quality)arena.setQuality(preferences.quality);
+   if(applied.night!==night)arena.setEnvironment(night);
    body.dataset.startup='ready';
    overlay.classList.add('finished');
+   actions.hidden=true;
    status.textContent='场景已就绪';
-   if(pendingMode)enter();
-   else if(initial.has('room'))enter('online');
-   else if(initial.get('experience')==='football')enter('play');
-   else if(initial.get('experience')==='training')enter('training');
+   if(pendingMode&&!hub.active)enter();
   })
   .catch(error=>{
    console.error('Arena loading failed',error);
@@ -58,6 +63,7 @@ function enter(mode){
    document.getElementById('load-title').textContent='球场暂未加载';
    status.textContent=error?.message?.startsWith('当前浏览器未能启用')?error.message:'场景加载失败。可以重新加载，或返回大厅。';
    actions.hidden=false;
+   retryButton.hidden=false;
   });
 }
 
@@ -87,10 +93,14 @@ const hub=buildExperienceHub({
  }
 });
 
-document.getElementById('load-home').onclick=()=>hub.open();
-document.getElementById('load-retry').onclick=retryScene;
+document.getElementById('load-home').onclick=()=>{
+ pendingMode=undefined;
+ if(body.dataset.startup==='loading')body.dataset.startup='home';
+ hub.open();
+};
+retryButton.onclick=retryScene;
 if(retry)enter(retry.mode);
 else if(shouldOpenExperienceHub(initial)){
  body.dataset.startup='home';
  hub.open();
-}else enter();
+}else enter(initial.has('room')?'online':initial.get('experience')==='football'?'play':initial.get('experience')==='training'?'training':undefined);

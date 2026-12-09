@@ -55,3 +55,19 @@ body.game-active .game-overlay{max-height:calc(100dvh - 108px);overflow-y:auto;o
   font-size: 13px;
   cursor: pointer;
 }
+.online-invite-link {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--rule, #ffffff45);
+  border-radius: 6px;
+  background: var(--panel, #191d25);
+  color: var(--ink, #fff);
+  font-size: 16px;
+}
+.online-invite-link:focus-visible {
+  outline: 2px solid var(--accent, #e65476);
+  outline-offset: 2px;
+}

@@ -252,3 +252,7 @@ body[data-startup=error] .load-track { display: none }
   color: #28353a;
   font-size: 13px;
 }
+body[data-startup=loading] #load-home {
+  border-color: #293c4960;
+  background: #fff5;
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {buildOnlineLobby,onlineRoomFromInput} from '../dist/online-lobby.js';
+import {buildOnlineLobby,copyOnlineInvite,onlineRoomFromInput} from '../dist/online-lobby.js';
 
 const code='M4RT9J8K';
 const site='https://arena.example';
@@ -75,6 +75,21 @@ test('room entry accepts spaced codes and invite URLs without taking a token fro
  assert.equal(onlineRoomFromInput(site+'/?room=11111111'),'');
  assert.equal(onlineRoomFromInput('javascript:?room='+code),'');
  assert.equal(onlineRoomFromInput(site+'/'),'');
+});
+
+test('a blocked clipboard exposes the same invite for manual copying',async context=>{
+ const previous=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+ context.after(()=>Object.defineProperty(globalThis,'navigator',previous));
+ const {get}=fixture(context);
+ const field=get('online-invite-link'),messages=[];
+ field.select=()=>{field.selected=true;};
+ const writeText=async()=>{throw Error('clipboard permission denied');};
+ Object.defineProperty(globalThis,'navigator',{value:{clipboard:{writeText}},configurable:true});
+ assert.equal(await copyOnlineInvite({code},field,message=>messages.push(message)),false);
+ assert.equal(field.hidden,false);
+ assert.equal(field.selected,true);
+ assert.equal(new URL(field.value).searchParams.get('room'),code);
+ assert.match(messages[0],/手动复制/);
 });
 
 test('a pasted invite joins after confirmation and waits for the real-time socket before entering',async context=>{
