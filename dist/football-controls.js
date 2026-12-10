@@ -129,9 +129,14 @@ export function addedTimeLabel(state){
  if(!added?.minimum||!['playing','kickoff','goal'].includes(state.phase)||c.stage==='shootout')return '';
  return added.attackingTeam?'最后一攻':'补时 +'+Math.round(added.minimum/c.regulationDuration*90)+'′';
 }
-export function ballDirection(player,ball,yaw){
+export function ballDirection(player,ball,yaw,{diagonal=false}={}){
  const dx=ball.x-player.x,dz=ball.z-player.z,forward=-Math.sin(yaw)*dx-Math.cos(yaw)*dz,right=Math.cos(yaw)*dx-Math.sin(yaw)*dz;
- return (Math.abs(right)>Math.abs(forward)*.65?(right>0?'右侧 →':'← 左侧'):forward>=0?'前方 ↑':'后方 ↓')+' '+Math.round(Math.hypot(dx,dz))+' m';
+ const sideways=Math.abs(right),ahead=Math.abs(forward),distance=Math.round(Math.hypot(dx,dz))+' m';
+ if(diagonal&&Math.min(sideways,ahead)>.48*Math.max(sideways,ahead)){
+  const bearing=forward>0?(right>0?'右前方 ↗':'↖ 左前方'):(right>0?'右后方 ↘':'↙ 左后方');
+  return bearing+' '+distance;
+ }
+ return (sideways>ahead*.65?(right>0?'右侧 →':'← 左侧'):forward>=0?'前方 ↑':'后方 ↓')+' '+distance;
 }
 export function offscreenBallCue(point,width,height,{radar=false}={}){
  if(![point.x,point.y,point.z,width,height].every(Number.isFinite)||width<100||height<180)return null;

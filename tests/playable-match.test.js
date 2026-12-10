@@ -364,8 +364,30 @@ test('cheering works independently of ball possession and cannot fire during loa
  const f=fixture(),cheer=f.node('game-cheer');f.game.start();cheer.onclick();assert.equal(f.cheers,0);f.game.ready();run(f.game,3.1);const before=JSON.stringify(f.game.state);cheer.onclick();assert.equal(f.cheers,1);assert.equal(JSON.stringify(f.game.state),before,'cheering never changes the score, ball or player state');f.game.state.ball.ownerId='away-1';cheer.onclick();assert.equal(f.cheers,2);f.game.setPaused(true);assert.equal(cheer.disabled,true);cheer.onclick();assert.equal(f.cheers,2);f.game.exit();cheer.onclick();assert.equal(f.cheers,2);
 });
 
-test('optional replay freezes the real score, ball and clock, then returns paused without changing the chosen perspective',()=>{
- const f=fixture();f.game.start();assert.equal(f.game.startReplay(),false);f.game.ready();run(f.game,8);f.game.setCamera('first');assert.equal(f.game.startReplay(),true);const before=JSON.stringify(f.game.state);run(f.game,1);assert.equal(JSON.stringify(f.game.state),before);assert.equal(f.game.action('shoot'),false);assert.equal(f.game.replaying,true);assert.ok(f.classes.has('game-replay'));f.game.endReplay();assert.equal(f.game.replaying,false);assert.equal(f.game.state.paused,true);assert.equal(f.game.view,'first');assert.ok(!f.classes.has('game-replay'));f.game.setPaused(false);const time=f.game.state.elapsed;run(f.game,.3);assert.ok(f.game.state.elapsed>time);f.game.exit();assert.equal(f.game.startReplay(),false);
+test('a replay freezes the live match and restores its prior pause state and perspective',()=>{
+ const f=fixture(),{game}=f;
+ game.start();assert.equal(game.startReplay(),false);
+ game.ready();run(game,8);game.setCamera('first');
+ for(const paused of [false,true]){
+  game.setPaused(paused);
+  assert.equal(game.startReplay(),true);
+  const before=JSON.stringify(game.state);
+  run(game,1);
+  assert.equal(JSON.stringify(game.state),before);
+  assert.equal(game.action('shoot'),false);
+  assert.equal(game.replaying,true);
+  assert.ok(f.classes.has('game-replay'));
+  game.endReplay();
+  assert.equal(game.replaying,false);
+  assert.equal(game.state.paused,paused);
+  assert.equal(game.view,'first');
+  assert.ok(!f.classes.has('game-replay'));
+  const time=game.state.elapsed;
+  run(game,.3);
+  if(paused)assert.equal(game.state.elapsed,time);
+  else assert.ok(game.state.elapsed>time);
+ }
+ game.exit();assert.equal(game.startReplay(),false);
 });
 
 test('shot style buttons cycle without resetting a match and changing style cancels an unfinished charge',()=>{

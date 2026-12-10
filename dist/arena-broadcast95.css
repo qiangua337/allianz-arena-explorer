@@ -817,7 +817,7 @@ body.game-active #game-ui .game-actions button:active:not(:disabled) {
 .penalty-status-row {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   color: var(--match-ink);
   font-size: 13px;
@@ -827,6 +827,21 @@ body.game-active #game-ui .game-actions button:active:not(:disabled) {
   color: var(--match-gold);
   white-space: nowrap;
   font-size: 11px;
+}
+
+#game-penalty-aim-reset {
+  pointer-events: auto;
+  min-width: 44px;
+  min-height: 36px;
+  padding-inline: 5px;
+  border: 1px solid var(--match-line);
+  border-radius: 6px;
+  color: var(--match-gold);
+  font-size: 11px;
+}
+
+@media (pointer: coarse) {
+  #game-penalty-aim-reset { min-height: 44px }
 }
 
 #game-ui .penalty-timing {

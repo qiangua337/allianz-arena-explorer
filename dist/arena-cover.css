@@ -18,7 +18,7 @@
 .editorial-cover .hub-wordmark { font: 650 clamp(19px, 2.1vw, 29px)/1 var(--sport-font); letter-spacing: .075em; gap: 13px }
 .editorial-cover .hub-wordmark i, .editorial-cover .hub-wordmark i::after { border-color: #ff5372; box-shadow: none }
 .editorial-cover .hub-header > button { min-height: 44px; padding: 0 4px 0 12px; border: 0; color: var(--cover-muted); font-size: 13px }
-.editorial-cover .hub-header > button span { margin-left: 7px; color: var(--cover-ink); font: 600 19px/1 var(--sport-font) }
+.editorial-cover .hub-header > button span[aria-hidden] { margin-left: 7px; color: var(--cover-ink); font: 600 19px/1 var(--sport-font) }
 
 .editorial-cover .hub-body {
   display: grid;

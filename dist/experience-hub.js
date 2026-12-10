@@ -8,7 +8,12 @@ export function shouldOpenExperienceHub(search=''){
 export function buildExperienceHub({onExplore,onGuidedTour,onTraining,onMatch,onOnline,onEntrance,onOpen,onClose,onEnvironment,onQuality,getSettings}={}){
  const $=id=>document.getElementById(id),dialog=$('arena-hub');let previousState,opened=false;
  function sync(){const state=getSettings();$('hub-quality').value=state.quality;for(const button of dialog.querySelectorAll('[data-hub-time]'))button.setAttribute('aria-pressed',String((button.dataset.hubTime==='night')===state.night));}
- function open(){if(dialog.open)return;previousState=onOpen?.();opened=true;sync();document.body.classList.add('hub-open');dialog.showModal();}
+ function open(){
+  if(dialog.open)return;
+  previousState=onOpen?.();
+  $('hub-close-label').textContent=previousState?.returnLabel||'进入球场';
+  opened=true;sync();document.body.classList.add('hub-open');dialog.showModal();
+ }
  function finishClose(){if(!opened||dialog.open)return;opened=false;document.body.classList.remove('hub-open');onClose?.(previousState);}
  function close(){if(!dialog.open)return;dialog.close();finishClose();}
  dialog.addEventListener('close',finishClose);

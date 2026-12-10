@@ -58,7 +58,7 @@ export function buildMatchdayExperience({scene,stadium,onBegin,onPose,onFinish,o
   dialog.scrollTop=0;
  }
  for(const button of document.querySelectorAll('[data-match-tab]'))button.onclick=()=>{if(button.dataset.matchTab==='online')onlineLobby.open();else setPanel(button.dataset.matchTab);};
- function launch(panel){const explicit=['training','play','online','tour'].includes(panel),room=new URLSearchParams(location.search).has('room');const selected=explicit?panel:room?'online':'play';setPanel(selected);setup.refresh();dialog.showModal();if(selected==='online')onlineLobby.open();}
+ function launch(panel){const explicit=['training','play','online','tour'].includes(panel),room=onlineLobby.session||new URLSearchParams(location.search).has('room');const selected=explicit?panel:room?'online':'play';setPanel(selected);setup.refresh();dialog.showModal();if(selected==='online')onlineLobby.open();}
  for(const drill of trainingDrills){
   const button=document.createElement('button'),record=document.createElement('p');
   button.className='training-course';button.type='button';button.dataset.trainingDrill=drill.id;
@@ -110,7 +110,7 @@ export function buildMatchdayExperience({scene,stadium,onBegin,onPose,onFinish,o
   }
   uiClock+=dt;if(uiClock>.1){uiClock=0;renderUI();}
  }
- $('matchday-launch').onclick=launch;$('match-dialog-close').onclick=()=>dialog.close();$('match-start').onclick=()=>start(true);$('match-play').onclick=()=>start(false,true);$('match-manual').onclick=()=>start(false);$('match-pause').onclick=()=>setPaused(!pausedNow());$('match-skip').onclick=()=>cinematic?stopFollowing():launch();$('match-cheer').onclick=cheer;$('match-exit').onclick=exit;$('match-volume').oninput=e=>audio.setVolume(Number(e.target.value)/100);$('match-mute').onclick=()=>{if(audio.state==='unavailable')audio.start().then(()=>{if(pausedNow())audio.setPaused(true);});else audio.setMuted(!audio.muted);};
+ $('matchday-launch').onclick=launch;$('match-dialog-close').onclick=()=>dialog.close();$('match-start').onclick=()=>start(true);$('match-play').onclick=()=>start(false,true);$('match-manual').onclick=()=>start(false);$('match-pause').onclick=()=>setPaused(!pausedNow());$('match-skip').onclick=()=>cinematic?stopFollowing():launch('tour');$('match-cheer').onclick=cheer;$('match-exit').onclick=exit;$('match-volume').oninput=e=>audio.setVolume(Number(e.target.value)/100);$('match-mute').onclick=()=>{if(audio.state==='unavailable')audio.start().then(()=>{if(pausedNow())audio.setPaused(true);});else audio.setMuted(!audio.muted);};
  $('match-more').onclick=()=>{const expanded=panel.classList.toggle('expanded');$('match-more').setAttribute('aria-expanded',String(expanded));};$('match-lineups').onclick=()=>{rosterWasPaused=paused;setPaused(true);$('match-roster-dialog').showModal();};$('match-roster-dialog').addEventListener('close',()=>{if(!rosterWasPaused)setPaused(false);});$('match-roster-close').onclick=()=>$('match-roster-dialog').close();$('match-kick').onclick=()=>{if(lastPosition)setting.kick(lastPosition,lastYaw);};
  $('match-visit-bench').onclick=()=>{$('match-roster-dialog').close();stopFollowing();onVisitBench?.();};
  return{

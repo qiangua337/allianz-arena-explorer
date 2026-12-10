@@ -100,6 +100,7 @@ export function buildPenaltyControls(getElement, {onDive,onQuickShot} = {}) {
   const ready = getElement('game-penalty-ready'), target = getElement('game-penalty-target');
   const dive = getElement('game-penalty-dive-target'), shots = getElement('game-penalty-shot-choices');
   const shotDot = target.firstElementChild;
+  const resetAim = getElement('game-penalty-aim-reset');
   const stageLabel = getElement('game-penalty-timing'), powerBar = getElement('game-penalty-power');
   const powerValue = getElement('game-penalty-power-value'), timing = getElement('game-penalty-runup');
   const meter = getElement('game-penalty-meter');
@@ -160,6 +161,7 @@ export function buildPenaltyControls(getElement, {onDive,onQuickShot} = {}) {
     swipeAim = null; reticleProjection = null;
     writeHudProperty(target,'hidden',true);
     writeHudProperty(panel,'hidden',true);
+    writeHudProperty(resetAim,'hidden',true);
     writeHudData(target,'swiping','false');
     writeHudData(document.body,'gamePenaltyAim','');
     writeHudData(document.body,'gamePenaltyStage','');
@@ -168,6 +170,7 @@ export function buildPenaltyControls(getElement, {onDive,onQuickShot} = {}) {
   }
 
   bindAimPointer(target,false,next => { if (enabled && context?.role === 'shooter') updateAim(next); });
+  resetAim.onclick=()=>{if(enabled&&context?.role==='shooter'&&!swipeAim)updateAim({x:0,y:0});};
   bindAimPointer(dive,true,()=>{},chooseDive,()=>enabled && context?.role === 'keeper' && penaltyCanChooseDive(context));
   diveButtons.forEach((button,index)=>{
     button.addEventListener('click',event=>{ if (event.detail===0) quickDirection(index-1); });
@@ -234,6 +237,8 @@ export function buildPenaltyControls(getElement, {onDive,onQuickShot} = {}) {
       for (const button of shotButtons) writeHudProperty(button,'disabled',!enabled || keeper || !shotReady || showPower);
       writeHudProperty(ready,'hidden',!waiting || overlay);
       writeHudProperty(label,'hidden',!showAim);
+      writeHudProperty(resetAim,'hidden',!enabled||keeper);
+      writeHudProperty(resetAim,'disabled',showPower);
       refreshAim();
       writeHudProperty(meter,'hidden',!showPower);
       writeHudProperty(timing,'hidden',!showRunup);

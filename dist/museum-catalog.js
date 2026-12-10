@@ -50,6 +50,7 @@ function detailNavigation(root,exhibits,index,open,catalogue){
  const back=el('button','museum-back','← 返回展览目录');
  back.onclick=()=>openMuseumCatalog(catalogue);
  root.prepend(back);
+ if(exhibits.length<2){root.append(el('p','museum-footnote',footnote));return;}
  const browse=el('div','museum-browse');
  for(const [delta,label] of [[-1,'← 上一展柜'],[1,'下一展柜 →']]){
   const button=el('button','',label),target=exhibits[(index+delta+exhibits.length)%exhibits.length];
@@ -86,7 +87,9 @@ export function openMuseumExhibit(id,catalogue){
   for(const [year,record] of h.records)records.append(el('dt','',year),el('dd','',record));
   root.append(records);
   sourcesIn(root,h.sources,'资料来源 · 核对于 '+museumVerified);
-  detailNavigation(root,personalHonours,personalHonours.indexOf(h),(target,previous)=>openMuseumExhibit(target.id,previous),catalogue);
+  const filtered=catalogue&&filterMuseumHonours(catalogue.query,catalogue.category).individuals;
+  const neighbours=filtered?.includes(h)?filtered:personalHonours;
+  detailNavigation(root,neighbours,neighbours.indexOf(h),(target,previous)=>openMuseumExhibit(target.id,previous),catalogue);
  });
 }
 
@@ -101,7 +104,9 @@ export function openMuseumClubExhibit(year,catalogue){
   root.append(el('div','museum-eyebrow','FC BAYERN / '+h.city),el('h2','',final?h.year+' · '+h.title:h.title));
   root.append(el('p','museum-subtitle',final?clubAwardName(h):h.opponent),hero,el('p','museum-story',h.detail));
   sourcesIn(root,[{label:'查看历史资料',url:h.source}]);
-  detailNavigation(root,honours,honours.indexOf(h),(target,previous)=>openMuseumClubExhibit(target.year,previous),catalogue);
+  const filtered=catalogue&&filterMuseumHonours(catalogue.query,catalogue.category).clubs;
+  const neighbours=filtered?.includes(h)?filtered:honours;
+  detailNavigation(root,neighbours,neighbours.indexOf(h),(target,previous)=>openMuseumClubExhibit(target.year,previous),catalogue);
  });
 }
 

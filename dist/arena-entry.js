@@ -44,7 +44,7 @@ function enter(mode){
  body.dataset.startup='loading';
  actions.hidden=false;
  retryButton.hidden=true;
- loading=import('./app.js?v=11308')
+ loading=import('./app.js?v=11309')
   .then(({startArena})=>startArena({hub,initial,nightAtStart:night}))
   .then(api=>{
    arena=api;

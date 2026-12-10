@@ -90,6 +90,8 @@ export function buildPlayerStudio(loadActor){
   }
  }
  document.getElementById('player-studio-open').addEventListener('click',()=>{
+  if(dialog.open)return;
+  if(renderer)disposePreview();
   dialog.showModal();
   try{
    renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});
@@ -106,14 +108,15 @@ export function buildPlayerStudio(loadActor){
   }
  });
  document.getElementById('player-studio-close').addEventListener('click',()=>dialog.close());
- dialog.addEventListener('close',()=>{
+ function disposePreview(){
   request++;drag=null;
   if(frame)cancelAnimationFrame(frame);frame=0;
   observer?.disconnect();observer=null;
   disposeActor(actor);actor=null;
   if(renderer){renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();renderer=null;}
   width=height=0;
- });
+ }
+ dialog.addEventListener('close',()=>{if(!dialog.open)disposePreview();});
  function selectFromControl(number){
   if(number!==selectedNumber||!status.hidden)select(number);
  }
