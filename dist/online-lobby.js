@@ -38,6 +38,7 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen,onRelease}){
  const clubList=$('online-club-options'),clubToggle=$('online-club-toggle');
  let session=null,enteredSession=null,unsubscribe=null,busy=false,statusMessage='',invalidCode=false,inviteCode='',operation=0,clubPickerOpen=null;
  let seatRequest=null,claimedSeat=null;
+ const joinClaims=new Map();
  const idleMessage='输入 8 位房间码，或粘贴朋友发来的邀请链接。';
  const formatCode=code=>code.slice(0,4)+' '+code.slice(4);
  const bothConfirmed=room=>Boolean(room?.confirmed?.home&&room?.confirmed?.away);
@@ -139,6 +140,17 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen,onRelease}){
   if(claimedSeat?.code===code)return claimedSeat;
   try{return JSON.parse(sessionStorage.getItem('arena-online-'+code)||'null');}catch{return null;}
  }
+ function joinClaim(code){
+  let claim=joinClaims.get(code);
+  if(claim)return claim;
+  try{claim=sessionStorage.getItem('arena-online-claim-'+code);}catch{}
+  if(!/^[a-f0-9]{32}$/.test(claim||'')){
+   claim=Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
+   try{sessionStorage.setItem('arena-online-claim-'+code,claim);}catch{}
+  }
+  joinClaims.set(code,claim);
+  return claim;
+ }
  function rememberRoom(code,remove=false){
   const url=new URL(location.href);
   if(remove){
@@ -167,14 +179,19 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen,onRelease}){
   render();
   try{
    const existing=code?saved(code):null,options=getOptions();
-   const seat=await requestOnlineSeat(code,code?{token:existing?.token}:{teamChoice:true,rules:options.rules},undefined,request.signal);
+   const joinOptions=existing?.token?{token:existing.token}:{claim:code?joinClaim(code):undefined};
+   const seat=await requestOnlineSeat(code,code?joinOptions:{teamChoice:true,rules:options.rules},undefined,request.signal);
    if(attempt!==operation)return;
    seatRequest=null;
    releaseSession();
    const current=createOnlineSession(seat);session=current;
    claimedSeat=seat;
    roomInput.value=seat.code;
-   try{sessionStorage.setItem('arena-online-'+seat.code,JSON.stringify(seat));}catch{}
+   try{
+    sessionStorage.setItem('arena-online-'+seat.code,JSON.stringify(seat));
+    sessionStorage.removeItem('arena-online-claim-'+seat.code);
+   }catch{}
+   joinClaims.delete(seat.code);
    rememberRoom(seat.code);
    let previousRoom,previousConnection,previousError,previousStage;
    unsubscribe=current.subscribe(()=>{

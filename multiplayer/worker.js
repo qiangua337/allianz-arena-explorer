@@ -32,7 +32,7 @@ export default {async fetch(request,env){
 export class FootballRoom {
  constructor(ctx){this.ctx=ctx;this.meta=null;this.sim=null;this.sockets=new Map();this.inputs={};this.inputSeq={};this.appliedSeq={};this.lastInput={};this.heartbeats={};this.pauses={home:false,away:false};this.seq=0;this.timer=null;this.timerEpoch=0;this.running=false;this.pendingTick=0;this.tickRecoveries=0;this.lastTick=0;this.lastSave=0;this.lastAction={};this.rates={};this.lastRoom='';this.lastRoster=-1;
   this.snapshotSeats=new Map();
-  ctx.blockConcurrencyWhile(async()=>{this.meta=await ctx.storage.get('room')||null;const saved=await ctx.storage.get('simulation');if(this.meta?.protocol===ONLINE_PROTOCOL&&saved){this.sim=this.makeSimulation();this.sim.restore(saved);}for(const ws of ctx.getWebSockets()){const attachment=ws.deserializeAttachment();if(attachment?.team){this.setSocket(attachment.team,ws,attachment.stateDelta===true,attachment.stateFlow===true);this.heartbeats[attachment.team]=Date.now();}}if(this.meta&&this.meta.protocol!==ONLINE_PROTOCOL){await this.end('联机版本已更新，请刷新网页后重建房间');return;}if(this.meta){this.pauses=this.meta.pauses||this.pauses;if(this.refresh())await this.persist();}});
+  ctx.blockConcurrencyWhile(async()=>{const stored=await ctx.storage.get(['room','simulation']);this.meta=stored.get('room')||null;const saved=stored.get('simulation');if(this.meta?.protocol===ONLINE_PROTOCOL&&saved){this.sim=this.makeSimulation();this.sim.restore(saved);}for(const ws of ctx.getWebSockets()){const attachment=ws.deserializeAttachment();if(attachment?.team){this.setSocket(attachment.team,ws,attachment.stateDelta===true,attachment.stateFlow===true);this.heartbeats[attachment.team]=Date.now();}}if(this.meta&&this.meta.protocol!==ONLINE_PROTOCOL){await this.end('联机版本已更新，请刷新网页后重建房间');return;}if(this.meta){this.pauses=this.meta.pauses||this.pauses;if(this.refresh())await this.persist();}});
  }
  setSocket(team,ws,stateDelta,stateFlow=false){
   this.sockets.set(team,ws);
@@ -147,9 +147,19 @@ export class FootballRoom {
   }
   if(!this.meta||this.meta.expiresAt<=now||this.meta.ended)return error('房间已结束或过期，请重新创建',410);
   if(path==='/join'){
-   let b;try{b=await body(request);}catch{return error('加入请求无效');}if(b.protocol!==ONLINE_PROTOCOL)return error('联机版本已更新，请刷新网页',426);let team=TEAMS.find(t=>b.token&&this.meta.tokens[t]===b.token);
-   if(!team){if(this.meta.tokens.away)return error('房间已有两位玩家，请核对房间码',409);team='away';this.meta.tokens.away=token();}
-   await this.persist();this.broadcast();return json(this.seatResponse(team));
+   let b;try{b=await body(request);}catch{return error('加入请求无效');}
+   if(b.protocol!==ONLINE_PROTOCOL)return error('联机版本已更新，请刷新网页',426);
+   const team=TEAMS.find(t=>b.token&&this.meta.tokens[t]===b.token);
+   if(team)return json(this.seatResponse(team));
+   const claim=typeof b.claim==='string'&&/^[a-f0-9]{32}$/.test(b.claim)?b.claim:null;
+   if(this.meta.tokens.away){
+    if(claim&&claim===this.meta.awayClaim)return json(this.seatResponse('away'));
+    return error('房间已有两位玩家，请核对房间码',409);
+   }
+   this.meta.tokens.away=token();
+   this.meta.awayClaim=claim;
+   await this.persist();
+   return json(this.seatResponse('away'));
   }
   if(path!=='/socket'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return error('需要实时连接',426);
   const protocols=(request.headers.get('Sec-WebSocket-Protocol')||'').split(',').map(v=>v.trim()),credential=protocols.find(p=>p.startsWith('seat.'))?.slice(5),team=TEAMS.find(t=>credential&&this.meta.tokens[t]===credential);if(!team||!protocols.includes('arena-v2'))return error('房间身份已失效，请重新加入',403);
@@ -228,7 +238,10 @@ export class FootballRoom {
     if(packet.id!==undefined)reply({ok:false,error:'双方确认阵容后才能开球'});
     return;
    }
-   this.meta.ready[team]=packet.ready===true;this.refresh();await this.persist();this.broadcast();
+   const ready=packet.ready===true,changed=this.meta.ready[team]!==ready,started=this.meta.started;
+   this.meta.ready[team]=ready;
+   const resumed=this.refresh();
+   if(changed||resumed||started!==this.meta.started){await this.persist();this.broadcast();}
    if(packet.id!==undefined)reply({ok:true});
    return;
   }

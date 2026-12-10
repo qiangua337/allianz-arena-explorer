@@ -29,7 +29,7 @@ async function fixture(t,{legacy=false,saved}={}){
   ['simulation',simulation.checkpoint()]
  ]);
  const home=socket('home'),away=socket('away',{stateDelta:!legacy,stateFlow:!legacy});
- const ctx={storage:{get:async key=>structuredClone(data.get(key)),
+ const ctx={storage:{get:async keys=>new Map(keys.filter(key=>data.has(key)).map(key=>[key,structuredClone(data.get(key))])),
   put:async fields=>{for(const [key,value] of Object.entries(fields))data.set(key,structuredClone(value));},
   setAlarm:async()=>{},deleteAll:async()=>data.clear()},getWebSockets:()=>[home,away],
   blockConcurrencyWhile(callback){this.ready=callback();}};

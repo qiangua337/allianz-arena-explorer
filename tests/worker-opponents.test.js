@@ -11,10 +11,11 @@ const addedClubs=['liverpool','arsenal','united','psg','inter','atletico'];
 
 function fixture(){
  const data=new Map(),sockets=[];
+ let writes=0;
  const context={
   storage:{
-   get:async key=>structuredClone(data.get(key)),
-   put:async entries=>{for(const [key,value] of Object.entries(entries))data.set(key,structuredClone(value));},
+   get:async keys=>new Map(keys.filter(key=>data.has(key)).map(key=>[key,structuredClone(data.get(key))])),
+   put:async entries=>{writes++;for(const [key,value] of Object.entries(entries))data.set(key,structuredClone(value));},
    setAlarm:async()=>{},
   },
   getWebSockets:()=>sockets,
@@ -23,6 +24,7 @@ function fixture(){
  let room;
  const env={ROOMS:{idFromName:code=>code,get:()=>({fetch:request=>room.fetch(request)})}};
  return{
+  get writes(){return writes;},
   async restore(){room=new FootballRoom(context);await context.ready;return room;},
   attach(team){
    const socket={deserializeAttachment:()=>({team}),packets:[],send(value){this.packets.push(JSON.parse(value));}};
@@ -35,6 +37,30 @@ function fixture(){
   },
  };
 }
+
+test('a guest can recover a lost join response after the room restarts without a second storage write',async()=>{
+ const service=fixture();
+ await service.restore();
+ const host=await (await service.fetch(roomAPI,{data:{protocol:ONLINE_PROTOCOL,teamChoice:true}})).json();
+ const path=roomAPI+'/'+host.code+'/join';
+ const claim='a'.repeat(32),join={protocol:ONLINE_PROTOCOL,claim};
+ const assigned=await service.fetch(path,{data:join});
+ assert.equal(assigned.status,200);
+ const guest=await assigned.json();
+ assert.equal(guest.team,'away');
+ assert.equal(Object.hasOwn(guest,'awayClaim'),false);
+ await service.restore();
+ const writes=service.writes;
+ for(const fields of [{claim},{token:guest.token},{token:host.token}]){
+  const response=await service.fetch(path,{data:{protocol:ONLINE_PROTOCOL,...fields}});
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).token,fields.token||guest.token);
+ }
+ for(const fields of [{},{claim:'b'.repeat(32)},{claim:'a'}]){
+  assert.equal((await service.fetch(path,{data:{protocol:ONLINE_PROTOCOL,...fields}})).status,409);
+ }
+ assert.equal(service.writes,writes);
+});
 
 test('room creation supports every club in the shared opponent registry',async()=>{
  assert.ok(addedClubs.every(id=>footballTeams.some(club=>club.id===id)));

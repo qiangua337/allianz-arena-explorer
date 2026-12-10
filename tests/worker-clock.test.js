@@ -13,13 +13,25 @@ async function fixture(t,{saved=null,sockets=true,startTime=1_000_000}={}){
  const home=socket('home'),away=socket('away'),rules={mode:'league',duration:180},lineups={home:defaultSelection(),away:defaultSelection('away','madrid')};
  const initial=createFootballSimulation({duration:180,rules,opponent:'madrid',humanTeams:['home','away'],selections:lineups,seed:972});
  const data=new Map(saved||[['room',{code:'ABCD2345',protocol:2,opponent:'madrid',rules,lineups,intervalReady:{},seed:972,ready:{home:true,away:true},pauses:{home:false,away:false},expiresAt:now+1_800_000,started:true,ended:false,disconnectAt:null}],['simulation',initial.checkpoint()]]);
- const ctx={storage:{get:async k=>structuredClone(data.get(k)),put:async values=>{for(const[k,v]of Object.entries(values))data.set(k,structuredClone(v));},setAlarm:async()=>{},deleteAll:async()=>data.clear()},getWebSockets:()=>sockets?[home,away]:[],blockConcurrencyWhile(fn){this.ready=fn();}};
+ const ctx={storage:{get:async keys=>new Map(keys.filter(key=>data.has(key)).map(key=>[key,structuredClone(data.get(key))])),put:async values=>{for(const[k,v]of Object.entries(values))data.set(k,structuredClone(v));},setAlarm:async()=>{},deleteAll:async()=>data.clear()},getWebSockets:()=>sockets?[home,away]:[],blockConcurrencyWhile(fn){this.ready=fn();}};
  const room=new FootballRoom(ctx);await ctx.ready;
  const message=(ws,p)=>room.webSocketMessage(ws,JSON.stringify(p));
  async function advance(ms,{callback=true,heartbeat=true}={}){now+=ms;if(heartbeat)for(const ws of[home,away])room.heartbeats[ws.team]=now;if(callback&&room.timer)room.timer.fn();}
  return{room,home,away,ctx,data,timers,message,advance,get now(){return now;},setNow(value){now=value;}};
 }
 async function interval(f){for(let i=0;i<2400&&f.room.sim.state.phase!=='interval';i++)await f.advance(50);assert.equal(f.room.sim.state.phase,'interval');assert.equal(f.room.sim.state.elapsed,90);}
+
+test('replaying readiness acknowledges the request without rewriting an unchanged match',async t=>{
+ const f=await fixture(t);
+ const put=t.mock.method(f.ctx.storage,'put');
+ await f.message(f.away,{type:'ready',ready:true,id:42});
+ assert.deepEqual(f.away.lastResult,{type:'result',id:42,ok:true});
+ assert.equal(put.mock.callCount(),0);
+ assert.equal(f.room.running,true);
+ await f.message(f.away,{type:'ready',ready:false,id:43});
+ assert.equal(put.mock.callCount(),1);
+ assert.equal(f.room.running,false);
+});
 async function continueBoth(f){await f.message(f.home,{type:'continue',id:1});assert.equal(f.room.sim.state.phase,'interval');await f.message(f.away,{type:'formation',formation:'442',id:2});await f.message(f.away,{type:'continue',id:3});assert.equal(f.room.sim.state.competition.period,2);assert.equal(f.room.sim.state.phase,'kickoff');assert.equal(f.room.sim.state.paused,false);}
 
 test('real Worker second half retains delayed callback time instead of exceeding the 240 second completion deadline',async t=>{

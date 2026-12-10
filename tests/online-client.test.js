@@ -99,6 +99,33 @@ test('a transport that throws while opening is retried within the first room dea
  }finally{session.close();}
 });
 
+test('the return of mobile connectivity wakes one pending retry and leaves a live socket alone',async t=>{
+ t.mock.timers.enable({apis:['setTimeout','setInterval','Date']});
+ FakeSocket.instances=[];
+ const networkEvents=new EventTarget();
+ const session=createOnlineSession(seat,{origin:'https://arena.example',WebSocketClass:FakeSocket,networkEvents});
+ try{
+  const joined=session.connect(),old=FakeSocket.instances[0];
+  old.message({type:'welcome',protocol:2,room});
+  await joined;
+  assert.deepEqual(old.messages.map(packet=>packet.type),['ping']);
+  session.setReady(true);
+  old.close(1006);
+  networkEvents.dispatchEvent(new Event('online'));
+  assert.equal(FakeSocket.instances.length,2);
+  networkEvents.dispatchEvent(new Event('online'));
+  t.mock.timers.tick(900);
+  assert.equal(FakeSocket.instances.length,2);
+  const next=FakeSocket.instances[1];
+  next.message({type:'welcome',protocol:2,room});
+  assert.ok(next.messages.some(packet=>packet.type==='ready'&&packet.ready));
+  assert.equal(session.connection,'connected');
+  session.close();
+  networkEvents.dispatchEvent(new Event('online'));
+  assert.equal(FakeSocket.instances.length,2);
+ }finally{session.close();}
+});
+
 test('saved assistance and shot preferences reach the room before model readiness can start kickoff',()=>{const sent=[],session={...seat,room:{...room,started:false},connection:'connected',subscribe(){return()=>{};},send(p){sent.push(p);return true;},setReady(ready){sent.push({type:'ready',ready});},leave(){}};const client=createOnlineSimulation(session,{controlMode:'assisted',shotKind:'lob'});client.ready();assert.deepEqual(sent,[{type:'mode',mode:'assisted'},{type:'shot-kind',kind:'lob'},{type:'ready',ready:true}]);assert.equal(client.state.paused,true);client.dispose();});
 
 test('online sessions retain roster details and recover a lost delta base on the next full frame',async t=>{
