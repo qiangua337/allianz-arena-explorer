@@ -1,5 +1,5 @@
 import {createFootballSimulation} from '../dist/football-simulation.js';
-import {safeOnlineInput,packOnlineState,validRoomCode,ONLINE_PROTOCOL} from '../dist/online-protocol.js';
+import {safeOnlineInput,packOnlineState,validRoomCode,validRoomClaim,ONLINE_PROTOCOL} from '../dist/online-protocol.js';
 import {ONLINE_DELTA_CAPABILITY,ONLINE_FLOW_CAPABILITY,encodeOnlineDelta} from '../dist/online-state-delta.js';
 import {safePenaltyAim} from '../dist/football-penalty.js';
 import {normalizeRules} from '../dist/football-rules.js';
@@ -22,7 +22,19 @@ export default {async fetch(request,env){
  if(path==='/rooms'&&request.method==='POST'){
   let options;try{options=await body(request);}catch{return error('房间设置无效');}
   if(options.protocol!==ONLINE_PROTOCOL)return error('联机版本已更新，请刷新网页后重建房间',426);
-  for(let attempt=0;attempt<3;attempt++){const bytes=crypto.getRandomValues(new Uint8Array(8)),code=[...bytes].map(v=>alphabet[v%alphabet.length]).join(''),id=env.ROOMS.idFromName(code),stub=env.ROOMS.get(id,{locationHint:'apac'}),result=await stub.fetch(new Request(url.origin+'/create',{method:'POST',body:JSON.stringify({code,opponent:options.opponent,rules:options.rules,selection:options.selection,teamChoice:options.teamChoice===true})}));if(result.status!==409)return result;}return error('暂时无法创建房间，请重试',503);
+  const claim=validRoomClaim(options.claim)?options.claim:null;
+  const started=Date.now();
+  for(let attempt=0;attempt<3;attempt++){
+   const bytes=claim?new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`arena-room:${claim}:${attempt}`))).subarray(0,8):crypto.getRandomValues(new Uint8Array(8));
+   const code=Array.from(bytes,v=>alphabet[v%alphabet.length]).join('');
+   const stub=env.ROOMS.get(env.ROOMS.idFromName(code),{locationHint:'apac'});
+   const result=await stub.fetch(new Request(url.origin+'/create',{method:'POST',body:JSON.stringify({code,claim,opponent:options.opponent,rules:options.rules,selection:options.selection,teamChoice:options.teamChoice===true})}));
+   if(result.status===409)continue;
+   const headers=new Headers(result.headers);
+   headers.append('Server-Timing',`arena_room;dur=${Date.now()-started}`);
+   return new Response(result.body,{status:result.status,headers});
+  }
+  return error('暂时无法创建房间，请重试',503);
  }
  const match=path.match(/^\/rooms\/([^/]+)\/(join|socket)$/);if(!match||!validRoomCode(match[1]))return error('房间码无效或入口不存在',404);
  if(match[2]==='join'&&request.method!=='POST'||match[2]==='socket'&&request.method!=='GET')return error('请求方式无效',405);
@@ -137,13 +149,22 @@ export class FootballRoom {
  async fetch(request){
   const path=new URL(request.url).pathname,now=Date.now();
   if(path==='/create'){
-   if(this.meta&&this.meta.expiresAt>now)return error('房间已存在',409);let b;try{b=await body(request);}catch{return error('房间设置无效');}
+   let b;try{b=await body(request);}catch{return error('房间设置无效');}
+   if(this.meta){
+    if(!b.claim||b.claim!==this.meta.hostClaim)return error('房间已存在',409);
+    if(this.meta.ended||this.meta.expiresAt<=Date.now())return error('房间已结束，请重新创建',410);
+    return json(this.seatResponse('home'));
+   }
    const teamChoice=b.teamChoice===true,opponent=teamChoice?awayDefault:footballTeam(b.opponent).id;
    const lineups=teamChoice?{home:null,away:null}:{home:normalizeSelection(b.selection,'home',opponent),away:defaultSelection('away',opponent)};
-   this.meta={code:b.code,opponent,protocol:ONLINE_PROTOCOL,rules:normalizeRules(b.rules),lineups,intervalReady:{},seed:crypto.getRandomValues(new Uint32Array(1))[0],tokens:{home:token(),away:null},ready:seatFlags(),expiresAt:now+TTL,started:false,ended:false,disconnectAt:null,
+   this.meta={code:b.code,hostClaim:b.claim,opponent,protocol:ONLINE_PROTOCOL,rules:normalizeRules(b.rules),lineups,intervalReady:{},seed:crypto.getRandomValues(new Uint32Array(1))[0],tokens:{home:token(),away:null},ready:seatFlags(),expiresAt:now+TTL,started:false,ended:false,disconnectAt:null,
     ...(teamChoice&&{teamChoice,clubs:{home:null,away:null},confirmed:seatFlags()})};
-   this.sim=null;await this.persist();await this.ctx.storage.setAlarm(this.meta.expiresAt);
-   return json(this.seatResponse('home'),201);
+   const savedAt=Date.now();
+   try{await Promise.all([this.persist(),this.ctx.storage.setAlarm(this.meta.expiresAt)]);}
+   catch(error){this.meta=null;throw error;}
+   const created=json(this.seatResponse('home'),201);
+   created.headers.set('Server-Timing',`arena_store;dur=${Date.now()-savedAt}`);
+   return created;
   }
   if(!this.meta||this.meta.expiresAt<=now||this.meta.ended)return error('房间已结束或过期，请重新创建',410);
   if(path==='/join'){
@@ -151,7 +172,7 @@ export class FootballRoom {
    if(b.protocol!==ONLINE_PROTOCOL)return error('联机版本已更新，请刷新网页',426);
    const team=TEAMS.find(t=>b.token&&this.meta.tokens[t]===b.token);
    if(team)return json(this.seatResponse(team));
-   const claim=typeof b.claim==='string'&&/^[a-f0-9]{32}$/.test(b.claim)?b.claim:null;
+   const claim=validRoomClaim(b.claim)?b.claim:null;
    if(this.meta.tokens.away){
     if(claim&&claim===this.meta.awayClaim)return json(this.seatResponse('away'));
     return error('房间已有两位玩家，请核对房间码',409);

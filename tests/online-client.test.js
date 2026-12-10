@@ -45,6 +45,41 @@ test('a cancelled room request aborts the transfer without relabelling it as a t
  assert.equal(actualSignal.aborted,true);
 });
 
+test('a slow create request replays the same claim once, including after the headers arrive',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ for(const afterHeaders of [false,true]){
+  const bodies=[],stages=[];
+  const options={teamChoice:true,claim:'f'.repeat(32)};
+  const created={...seat,team:'home'};
+  const request=requestOnlineSeat('',options,async(_url,{signal,body})=>{
+   bodies.push(body);
+   if(bodies.length===2)return{ok:true,json:async()=>created};
+   const stalled=()=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+   return afterHeaders?{ok:true,json:stalled}:stalled();
+  },undefined,()=>stages.push('retry'));
+  await Promise.resolve();
+  t.mock.timers.tick(6501);
+  assert.equal(await request,created);
+  assert.deepEqual(stages,['retry']);
+  assert.deepEqual(bodies,[bodies[0],bodies[0]]);
+  assert.equal(JSON.parse(bodies[0]).claim,options.claim);
+ }
+});
+
+test('an explicit create error and a cancelled create do not launch a second request',async()=>{
+ const options={claim:'a'.repeat(32)},controller=new AbortController();
+ let calls=0;
+ const fail=requestOnlineSeat('',options,async()=>{calls++;return {ok:false,status:426,json:async()=>({error:'请刷新网页'})};});
+ await assert.rejects(fail,{message:'请刷新网页',status:426});
+ const cancelled=requestOnlineSeat('',options,(_url,{signal})=>{
+  calls++;
+  return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+ },controller.signal);
+ controller.abort();
+ await assert.rejects(cancelled,{name:'AbortError'});
+ assert.equal(calls,2);
+});
+
 test('first connection stays open for an additional handshake when the first try stalls',async t=>{
  t.mock.timers.enable({apis:['setTimeout','setInterval','Date']});
  FakeSocket.instances=[];

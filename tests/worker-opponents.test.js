@@ -62,6 +62,28 @@ test('a guest can recover a lost join response after the room restarts without a
  assert.equal(service.writes,writes);
 });
 
+test('concurrent create retries and a resumed room return the same private host seat and expiry',async()=>{
+ const service=fixture();
+ await service.restore();
+ const data={protocol:ONLINE_PROTOCOL,teamChoice:true,claim:'4'.repeat(32)};
+ const responses=await Promise.all([service.fetch(roomAPI,{data}),service.fetch(roomAPI,{data})]);
+ assert.deepEqual(responses.map(response=>response.status).sort(),[200,201]);
+ const created=responses.find(response=>response.status===201);
+ assert.match(created.headers.get('Server-Timing'),/arena_store;dur=\d+, arena_room;dur=\d+/);
+ const original=await created.json();
+ const retried=await responses.find(response=>response.status===200).json();
+ assert.deepEqual(retried,original);
+ assert.equal(original.team,'home');
+ assert.equal(Object.hasOwn(original,'hostClaim'),false);
+ await service.restore();
+ const restored=await service.fetch(roomAPI,{data});
+ assert.equal(restored.status,200);
+ assert.deepEqual(await restored.json(),original);
+ assert.equal(service.writes,1);
+ const joined=await service.fetch(roomAPI+'/'+original.code+'/join',{data:{protocol:ONLINE_PROTOCOL,claim:data.claim}});
+ assert.equal((await joined.json()).team,'away');
+});
+
 test('room creation supports every club in the shared opponent registry',async()=>{
  assert.ok(addedClubs.every(id=>footballTeams.some(club=>club.id===id)));
  for(const {id} of footballTeams){

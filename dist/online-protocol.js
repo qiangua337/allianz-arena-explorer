@@ -5,6 +5,7 @@ const liveScalars=['time','elapsed','phase','phaseTime','paused','restartType','
 const liveObjects=['score','competition','attackDirections','ball','events','stats','lastShot','controlledIds','controlModes','shotKinds','previews','setPiece'];
 export const roomCode=value=>String(value||'').toUpperCase().replace(/[\s-]/g,'');
 export const validRoomCode=value=>/^[A-HJ-NP-Z2-9]{8}$/.test(value);
+export const validRoomClaim=value=>typeof value==='string'&&/^[a-f0-9]{32}$/.test(value);
 const rounded=v=>Number.isFinite(v)?Math.round(v*1000)/1000:0;
 const compact=value=>typeof value==='number'?rounded(value):Array.isArray(value)?value.map(compact):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([k,v])=>[k,compact(v)])):value;
 function publicPenalty(penalty){

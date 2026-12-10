@@ -215,7 +215,9 @@ test('the host creates a room without submitting a club or another player’s li
  get('online-create').onclick();
  await flush();
  assert.equal(requests[0][0],'/api/online/rooms');
- assert.deepEqual(requests[0][1],{teamChoice:true,protocol:2});
+ const {claim,...roomSettings}=requests[0][1];
+ assert.match(claim,/^[a-f0-9]{32}$/);
+ assert.deepEqual(roomSettings,{teamChoice:true,protocol:2});
  sockets[0].welcome(false,choiceRoom());
  await flush();
  assert.equal(get('online-home-label').textContent,'主队 · 未选队');

@@ -1,39 +1,45 @@
-import {ONLINE_PROTOCOL,roomCode,validRoomCode,safeOnlineInput} from './online-protocol.js';
+import {ONLINE_PROTOCOL,roomCode,validRoomCode,validRoomClaim,safeOnlineInput} from './online-protocol.js';
 import {ONLINE_DELTA_CAPABILITY,ONLINE_FLOW_CAPABILITY,decodeOnlineDelta} from './online-state-delta.js';
 import {defaultHomeClub} from './football-teams.js';
 
 const RESPONSE_TIMEOUT=12000;
+const FIRST_CREATE_TIMEOUT=6500;
 const HANDSHAKE_TIMEOUT=8000;
 const FIRST_ROOM_TIMEOUT=22000;
 
-export async function requestOnlineSeat(code,options={},fetcher=globalThis.fetch,signal){
+export async function requestOnlineSeat(code,options={},fetcher=globalThis.fetch,signal,onRetry){
  const cleaned=roomCode(code);
  if(code&&!validRoomCode(cleaned))throw Error('请输入 8 位房间码');
- signal?.throwIfAborted();
- const label=code?'加入房间':'创建房间',controller=new AbortController();
- const abort=()=>controller.abort(signal.reason);
- signal?.addEventListener('abort',abort,{once:true});
- const timer=setTimeout(()=>controller.abort(new DOMException(label+'超时，请重试','TimeoutError')),RESPONSE_TIMEOUT);
- let response,data;
- try{
-  response=await fetcher('/api/online/rooms'+(code?'/'+cleaned+'/join':''),{
-   method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({...options,protocol:ONLINE_PROTOCOL}),signal:controller.signal
-  });
-  data=await response.json();
-  controller.signal.throwIfAborted();
- }catch{
-  controller.signal.throwIfAborted();
-  throw Error(response?'联机服务暂未就绪，请稍后重试':label+'连接失败，请检查网络后重试');
- }finally{
-  clearTimeout(timer);
-  signal?.removeEventListener('abort',abort);
+ const label=code?'加入房间':'创建房间',path='/api/online/rooms'+(code?'/'+cleaned+'/join':'');
+ const body=JSON.stringify({...options,protocol:ONLINE_PROTOCOL});
+ const recoverableCreate=!code&&validRoomClaim(options.claim);
+ for(let attempt=0;;attempt++){
+  signal?.throwIfAborted();
+  const canRetry=recoverableCreate&&attempt===0;
+  const controller=new AbortController();
+  const abort=()=>controller.abort(signal.reason);
+  signal?.addEventListener('abort',abort,{once:true});
+  let response,data,failure;
+  const timer=setTimeout(()=>controller.abort(new DOMException(label+'超时，'+(response?'未收完服务器响应':'服务器尚未返回响应')+'，请重试','TimeoutError')),canRetry?FIRST_CREATE_TIMEOUT:RESPONSE_TIMEOUT);
+  try{
+   response=await fetcher(path,{method:'POST',headers:{'Content-Type':'application/json'},body,signal:controller.signal});
+   data=await response.json();
+   controller.signal.throwIfAborted();
+  }catch{
+   signal?.throwIfAborted();
+   failure=controller.signal.aborted?controller.signal.reason:Error(response?'联机服务暂未就绪，请稍后重试':label+'连接失败，请检查网络后重试');
+  }finally{
+   clearTimeout(timer);
+   signal?.removeEventListener('abort',abort);
+  }
+  if(canRetry&&(!response||response.ok&&failure||[502,503,504].includes(response.status))){onRetry?.();continue;}
+  if(failure)throw failure;
+  if(!response.ok)throw Object.assign(Error(typeof data?.error==='string'?data.error:'房间连接失败'),{status:response.status});
+  if(!validRoomCode(data?.code)||!['home','away'].includes(data.team)||typeof data.token!=='string'||!data.token){
+   throw Error('未收到有效的房间席位，请重试');
+  }
+  return data;
  }
- if(!response.ok)throw Error(typeof data?.error==='string'?data.error:'房间连接失败');
- if(!validRoomCode(data?.code)||!['home','away'].includes(data.team)||typeof data.token!=='string'||!data.token){
-  throw Error('未收到有效的房间席位，请重试');
- }
- return data;
 }
 
 export function createOnlineSession(seat,{origin=globalThis.location?.origin,WebSocketClass=globalThis.WebSocket,networkEvents=globalThis}={}){
