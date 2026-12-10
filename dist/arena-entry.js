@@ -128,7 +128,7 @@ function enter(mode){
  body.dataset.startup='loading';
  actions.hidden=false;
  retryButton.hidden=true;
- loading=Promise.all([import('./app.js?v=12001'),getOnlineLobby(),prepareArenaStyle()])
+ loading=Promise.all([import('./arena-runtime.js?v=12002'),getOnlineLobby(),prepareArenaStyle()])
   .then(([{startArena},sharedLobby])=>startArena({hub,initial,nightAtStart:night,sharedLobby}))
   .then(api=>{
    arena=api;
