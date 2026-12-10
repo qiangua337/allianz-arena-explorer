@@ -71,3 +71,16 @@ body.game-active .game-overlay{max-height:calc(100dvh - 108px);overflow-y:auto;o
   outline: 2px solid var(--accent, #e65476);
   outline-offset: 2px;
 }
+#match-dialog[data-scene-shell="true"] :is(.match-page-tabs, #prematch-options, #player-studio-open) {
+  display: none;
+}
+#match-dialog #online-scene-status:not([hidden]) {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule, #ffffff45);
+  color: var(--ink, #fff);
+}
+#match-dialog #online-scene-retry:not([hidden]) {
+  min-height: 44px;
+  margin-top: 8px;
+}

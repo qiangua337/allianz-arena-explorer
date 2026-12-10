@@ -5,7 +5,7 @@ registerHooks({resolve(s,c,next){return s==='three'?{url:new URL('../dist/vendor
 import {goalFrameCollision} from '../dist/goal-frame.js';
 import {createFootballSimulation} from '../dist/football-simulation.js';
 import {createReplayRecorder,replaySample,replayCamera} from '../dist/football-replay.js';
-import {joystickAxes} from '../dist/touch-control.js';
+import {bindTouchTap,joystickAxes} from '../dist/touch-control.js';
 const {arenaMapView,mapProject,mapUnproject,mapDestinationAt,drawArenaFloorMap}=await import('../dist/arena-floor-map.js');
 const {tourNodes}=await import('../dist/tour-route.js');
 const {createGoalNetMaterial,goalFeedbackController}=await import('../dist/goal-feedback.js');
@@ -124,4 +124,24 @@ test('the map keeps the next staircase section visible as the route changes floo
 });
 test('analog touch control has a radial dead zone, never exceeds unit speed and preserves diagonal direction',()=>{
  assert.equal(joystickAxes(1,1).x,0);const full=joystickAxes(100,-100);assert.ok(Math.abs(Math.hypot(full.x,full.y)-1)<1e-10);assert.ok(Math.abs(full.x-full.y)<1e-10);assert.ok(joystickAxes(12,0).x<joystickAxes(24,0).x);assert.deepEqual(joystickAxes(NaN,1),{x:0,y:0,thumbX:0,thumbY:0});assert.equal(joystickAxes(25,0).y,0);
+});
+
+test('a navigation tap works without a compatibility click and never activates twice',()=>{
+ const button={disabled:false};
+ let activations=0;
+ bindTouchTap(button,()=>activations++);
+ const touch={pointerType:'touch',isPrimary:true,pointerId:1,clientX:20,clientY:30};
+ button.onpointerdown(touch);
+ button.onpointerup({...touch,clientX:37});
+ assert.equal(activations,0);
+ button.onpointerdown(touch);
+ button.onpointerup(touch);
+ assert.equal(activations,1);
+ button.onclick({detail:1,pointerType:'touch'});
+ assert.equal(activations,1);
+ button.onclick({detail:0});
+ assert.equal(activations,2);
+ button.disabled=true;
+ button.onclick({detail:0});
+ assert.equal(activations,2);
 });

@@ -1,6 +1,7 @@
 import {buildEditorialCover} from './editorial-cover.js';
 import {buildExperienceHub,shouldOpenExperienceHub} from './experience-hub.js';
 import {loadVisitorSettings,saveVisitorSettings} from './visitor-settings.js';
+import {setMatchPanel} from './match-panel.js';
 
 const initial=new URLSearchParams(location.search);
 let storage;
@@ -8,11 +9,15 @@ try{storage=window.localStorage;}catch{}
 const preferences=loadVisitorSettings(storage);
 let night=initial.get('night')==='1';
 let arena, loading, pendingMode;
+let lobby, lobbyPromise, pendingOnline, stopWatchingOnline;
 const body=document.body;
 const overlay=document.getElementById('loading');
 const status=document.getElementById('load-status');
 const actions=document.getElementById('load-actions');
 const retryButton=document.getElementById('load-retry');
+const matchDialog=document.getElementById('match-dialog');
+const onlineStatus=document.getElementById('online-scene-status');
+const onlineRetry=document.getElementById('online-scene-retry');
 // Reload a partially constructed WebGL scene in a fresh document, returning
 // to the chosen activity. The retry belongs only to this history entry.
 const retry=history.state?.arenaRetry;
@@ -27,6 +32,72 @@ function retryScene(){
  body.dataset.startup='loading';
  try{history.replaceState({...history.state,arenaRetry:{mode:pendingMode??null}},'');}catch{}
  location.reload();
+}
+
+function showOnlineScene(message='',failed=false){
+ onlineStatus.textContent=message;
+ onlineStatus.hidden=!message;
+ onlineRetry.hidden=!failed;
+}
+
+function releasePendingOnline(session){
+ if(pendingOnline!==session)return;
+ stopWatchingOnline?.();
+ stopWatchingOnline=null;
+ pendingOnline=null;
+ showOnlineScene();
+}
+
+function startPendingOnline(){
+ const session=pendingOnline;
+ if(!session||lobby?.session!==session)return;
+ if(session.room?.ended||session.connection==='closed'){releasePendingOnline(session);return;}
+ if(!arena||session.connection!=='connected'||!matchDialog.open||matchDialog.dataset.panel!=='online')return;
+ releasePendingOnline(session);
+ arena.startOnline(session);
+}
+
+function prepareOnline(session){
+ releasePendingOnline(pendingOnline);
+ pendingOnline=session;
+ stopWatchingOnline=session.subscribe(startPendingOnline);
+ pendingMode=undefined;
+ if(arena){startPendingOnline();return;}
+ if(body.dataset.startup==='error'){
+  showOnlineScene('球场暂未加载。房间仍可使用，可以重新加载后返回。',true);
+  return;
+ }
+ showOnlineScene('正在准备三维球场，双方加载完成后开球。');
+ enter();
+}
+
+function getOnlineLobby(){
+ return lobbyPromise??=Promise.all([import('./online-lobby.js'),import('./football-teams.js')]).then(([{buildOnlineLobby},{loadMatchOptions}])=>{
+  lobby=buildOnlineLobby({
+   getOptions:()=>arena?.getMatchSettings()??loadMatchOptions(storage),
+   onOpen:()=>{setMatchPanel('online');queueMicrotask(startPendingOnline);},
+   onEnter:prepareOnline,
+   onRelease:releasePendingOnline
+  });
+  return lobby;
+ });
+}
+
+function openOnline(){
+ if(arena){arena.enter('online');return;}
+ pendingMode=undefined;
+ setMatchPanel('online');
+ matchDialog.dataset.sceneShell='true';
+ document.getElementById('online-lobby').hidden=false;
+ if(!matchDialog.open)matchDialog.showModal();
+ if(lobby){lobby.open();return;}
+ showOnlineScene('正在准备联机房间…');
+ document.getElementById('online-create').disabled=true;
+ document.getElementById('online-join').disabled=true;
+ getOnlineLobby().then(current=>{
+  showOnlineScene();
+  if(matchDialog.open)current.open();
+ }).catch(()=>showOnlineScene('暂未能打开联机房间，请重新加载后重试。',true));
 }
 
 function enter(mode){
@@ -44,8 +115,8 @@ function enter(mode){
  body.dataset.startup='loading';
  actions.hidden=false;
  retryButton.hidden=true;
- loading=import('./app.js?v=11309')
-  .then(({startArena})=>startArena({hub,initial,nightAtStart:night}))
+ loading=Promise.all([import('./app.js?v=12000'),getOnlineLobby()])
+  .then(([{startArena},sharedLobby])=>startArena({hub,initial,nightAtStart:night,sharedLobby}))
   .then(api=>{
    arena=api;
    const applied=arena.getSettings();
@@ -53,8 +124,11 @@ function enter(mode){
    if(applied.night!==night)arena.setEnvironment(night);
    body.dataset.startup='ready';
    overlay.classList.add('finished');
+   delete matchDialog.dataset.sceneShell;
    actions.hidden=true;
    status.textContent='场景已就绪';
+   if(pendingOnline)showOnlineScene('球场已加载，正在等待连接恢复。');
+   startPendingOnline();
    if(pendingMode&&!hub.active)enter();
   })
   .catch(error=>{
@@ -64,6 +138,7 @@ function enter(mode){
    status.textContent=error?.message?.startsWith('当前浏览器未能启用')?error.message:'场景加载失败。可以重新加载，或返回大厅。';
    actions.hidden=false;
    retryButton.hidden=false;
+   if(pendingOnline)showOnlineScene('球场暂未加载。房间仍可使用，可以重新加载后返回。',true);
   });
 }
 
@@ -71,12 +146,13 @@ buildEditorialCover();
 const hub=buildExperienceHub({
  getSettings:()=>arena?.getSettings()||{night,quality:preferences.quality},
  onOpen:()=>arena?.pauseForHub(),
- onClose:state=>{if(state)arena.resumeFromHub(state);else enter();},
+ onClose:(state,action)=>{if(state)arena.resumeFromHub(state);else if(!action)enter();},
  onExplore:()=>enter('explore'),
  onGuidedTour:()=>enter('guided'),
+ onPitchTour:()=>enter('guided-pitch'),
  onTraining:()=>enter('training'),
  onMatch:()=>enter('play'),
- onOnline:()=>enter('online'),
+ onOnline:openOnline,
  onEntrance:()=>enter('tour'),
  onEnvironment:value=>{
   night=value;
@@ -99,8 +175,22 @@ document.getElementById('load-home').onclick=()=>{
  hub.open();
 };
 retryButton.onclick=retryScene;
-if(retry)enter(retry.mode);
+document.getElementById('match-dialog-close').onclick=()=>matchDialog.close();
+onlineRetry.onclick=()=>{
+ const url=new URL(location.href);
+ if(lobby?.session&&!lobby.session.room?.ended)url.searchParams.set('room',lobby.session.code);
+ location.replace(url.href);
+};
+matchDialog.addEventListener('close',()=>{
+ if(!arena&&!matchDialog.open&&matchDialog.dataset.sceneShell==='true'){
+  body.dataset.startup='home';
+  hub.open();
+ }
+});
+if(retry?.mode==='online')openOnline();
+else if(retry)enter(retry.mode);
+else if(initial.has('room'))openOnline();
 else if(shouldOpenExperienceHub(initial)){
  body.dataset.startup='home';
  hub.open();
-}else enter(initial.has('room')?'online':initial.get('experience')==='football'?'play':initial.get('experience')==='training'?'training':undefined);
+}else enter(initial.get('experience')==='football'?'play':initial.get('experience')==='training'?'training':undefined);

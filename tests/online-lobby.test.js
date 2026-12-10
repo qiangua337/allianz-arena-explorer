@@ -113,10 +113,13 @@ test('a pasted invite joins after confirmation and waits for the real-time socke
 
  sockets[0].welcome();
  await flush();
+ assert.equal(new URL(location.href).searchParams.get('room'),code,'an open room is kept in the address so refreshing can return');
  assert.match(get('online-message').textContent,/双方已连接/);
  assert.equal(get('online-ready').disabled,false);
  get('online-ready').onclick();
  assert.equal(entered[0].code,code);
+ get('online-leave').onclick();
+ assert.equal(new URL(location.href).searchParams.has('room'),false);
 });
 
 test('a direct invite preselects the room and leaving cancels a pending socket handshake',async context=>{

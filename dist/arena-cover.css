@@ -100,6 +100,28 @@
 .editorial-cover .hub-itinerary-stops li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #e58b9a; border: 2px solid #923c51 }
 .editorial-cover .hub-itinerary-stops li:not(:last-child)::after { content: ""; flex: 1; height: 1px; margin-right: 3px; background: #a47c84 }
 
+.editorial-cover .hub-short-tour {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: 11px;
+  padding-top: 9px;
+  border-top: 1px solid #875d6755;
+}
+.editorial-cover .hub-short-tour strong,
+.editorial-cover .hub-short-tour small { display: block }
+.editorial-cover .hub-short-tour strong { font-size: 15px }
+.editorial-cover .hub-short-tour small { margin-top: 3px; font-size: 11px; color: #684953 }
+.editorial-cover .hub-short-tour button {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid #9f7480;
+  border-radius: 6px;
+  font-weight: 700;
+}
+
 .editorial-cover .hub-directory { grid-area: modes; min-width: 0 }
 .editorial-cover .hub-directory h2 { font: 800 15px/1.4 var(--ui-font); margin: 0 0 7px }
 .editorial-cover .hub-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }

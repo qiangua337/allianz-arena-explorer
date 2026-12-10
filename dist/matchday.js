@@ -1,6 +1,7 @@
 import {trainingDrills} from './football-training.js';
 import {createTrainingRecords,trainingRecordText} from './training-records.js';
 import {buildOnlineLobby} from './online-lobby.js';
+import {setMatchPanel} from './match-panel.js';
 import {buildPlayableMatch} from './playable-match.js';
 import {buildMatchdayCrowd} from './matchday-crowd.js';
 import {createLazyCrowd} from './lazy-crowd.js';
@@ -14,7 +15,7 @@ import {buildMatchSetup} from './football-setup.js';
 import {matchClubs} from './football-teams.js';
 import {writeHudProperty,writeHudAttribute,writeHudDataset} from './hud-write.js';
 
-export function buildMatchdayExperience({scene,stadium,onBegin,onPose,onFinish,onExit,onPause,onPrepare,onVisitBench,onGameCamera,onGameView,onReadGameInput,onInputInterrupted,getGameRenderCamera,toast,reducedMotion=false,mobile=false}){
+export function buildMatchdayExperience({scene,stadium,onBegin,onPose,onFinish,onExit,onPause,onPrepare,onVisitBench,onGameCamera,onGameView,onReadGameInput,onInputInterrupted,getGameRenderCamera,toast,sharedLobby,reducedMotion=false,mobile=false}){
  const $=id=>document.getElementById(id),dialog=$('match-dialog'),panel=$('match-controls'),crowd=createLazyCrowd(()=>buildMatchdayCrowd(stadium.bowl,stadium.seatPositions,{mobile,reducedMotion})),players=buildEntrancePlayers(scene,{mobile});
  let active=false,cinematic=false,paused=false,pending=false,time=0,playerSeconds=0,worldTime=0,uiClock=0,visualClock=0,redraw=false,token=0,lastCountdown=-1,roared=false,steps=0,stepDistance=0,lastPosition=null,lastGamePaused=null;
  const setting=buildMatchdaySet(stadium.bowl,stadium.matchBall);
@@ -24,7 +25,7 @@ export function buildMatchdayExperience({scene,stadium,onBegin,onPose,onFinish,o
  for(const[team,title,xi]of [['home','FC BAYERN',homeXI],['away','DORTMUND',awayXI]]){const section=document.createElement('section'),heading=document.createElement('h3');heading.textContent=title;section.append(heading);for(const player of [...xi,...substitutes.filter(p=>p.team===team)]){const row=document.createElement('div'),number=document.createElement('b'),name=document.createElement('span');row.className='roster-player';number.textContent=player.player.number;name.textContent=player.player.name+(player.keeper?' · GK':'')+(player.role==='substitute'?' · 替补':'');row.append(number,name);section.append(row);}$('match-roster-content').append(section);}
  const audio=createMatchdayAudio({onState:state=>{document.body.dataset.matchSound=state.state;$('match-volume').value=String(Math.round(state.volume*100));$('match-mute').setAttribute('aria-pressed',String(state.muted));$('match-mute').setAttribute('aria-label',state.state==='unavailable'?'重试加载看台声':state.muted?'开启看台声':'静音看台声');const labels={loading:'声浪加载中',unavailable:'声音未加载 · 点击重试',playing:'看台声浪',muted:'已静音',paused:'声音已暂停',off:'声音已关闭'};$('match-audio-status').textContent=labels[state.state]||'看台声浪';}});
  const game=buildPlayableMatch({scene,stadium,players,audio,mobile,toast,trainingRecords,onCamera:onGameCamera,onView:onGameView,onReadGameInput,onInputInterrupted,getRenderCamera:getGameRenderCamera,onPause:setPaused,onRestart:()=>start(false,true,game.network,game.training),onExit:exit,onChangeMatch:()=>{const training=game.training;exit();launch(training?'training':undefined);},onCheer:cheer,onCrowdReaction:intensity=>{if(!game.training)crowd.react(worldTime,intensity);}});
- const onlineLobby=buildOnlineLobby({getOptions:()=>setup.options,onOpen:()=>setPanel('online'),onEnter:session=>start(false,true,session),toast});
+ const onlineLobby=sharedLobby??buildOnlineLobby({getOptions:()=>setup.options,onOpen:()=>setPanel('online'),onEnter:session=>start(false,true,session),toast});
  function pausedNow(){return game.active?game.state.paused:paused;}
  function cheer(){if(game.training||!active||pending||pausedNow()||worldTime-lastCheer<1.5)return false;lastCheer=worldTime;audio.cheer();crowd.react(worldTime,1);return true;}
  function renderUI(){
@@ -41,21 +42,11 @@ export function buildMatchdayExperience({scene,stadium,onBegin,onPose,onFinish,o
   writeHudProperty($('match-progress-fill').style,'width',(time/ENTRANCE_DURATION*100)+'%');writeHudProperty($('match-countdown'),'hidden',!active||!cinematic||pending||stopped||!sample.countdown);writeHudProperty($('match-countdown'),'textContent',sample.countdown||'');writeHudProperty($('match-level'),'value',audio.level);
  }
  function setPanel(panel){
-  dialog.dataset.panel=panel;
-  const labels={
-   play:['赛前设置','选择对手、赛制与首发阵容。'],
-   online:['好友联机','创建或加入房间，双方各自选择球队和首发。'],
-   training:['球场训练','选择带球、传球或射门练习。'],
-   tour:['球员入场','选择跟随球队入场，或在比赛日氛围中自由参观。']
-  };
-  $('match-dialog-title').textContent=labels[panel][0];
-  $('match-intro-copy').textContent=labels[panel][1];
+  setMatchPanel(panel);
   if(panel==='training')for(const [id,line] of recordLines){
    const text=trainingRecordText(id,trainingRecords.get(id));
    writeHudProperty(line,'textContent',text);writeHudProperty(line,'hidden',!text);
   }
-  for(const button of document.querySelectorAll('[data-match-tab]'))button.setAttribute('aria-selected',String(button.dataset.matchTab===panel));
-  dialog.scrollTop=0;
  }
  for(const button of document.querySelectorAll('[data-match-tab]'))button.onclick=()=>{if(button.dataset.matchTab==='online')onlineLobby.open();else setPanel(button.dataset.matchTab);};
  function launch(panel){const explicit=['training','play','online','tour'].includes(panel),room=onlineLobby.session||new URLSearchParams(location.search).has('room');const selected=explicit?panel:room?'online':'play';setPanel(selected);setup.refresh();dialog.showModal();if(selected==='online')onlineLobby.open();}
@@ -116,6 +107,6 @@ export function buildMatchdayExperience({scene,stadium,onBegin,onPose,onFinish,o
  return{
   projectGamePenalty:game.projectPenalty,nudgeGamePenaltyAim:game.nudgePenaltyAim,centerGamePenaltyAim:game.centerPenaltyAim,quickPenaltyDirection:game.quickPenaltyDirection,
   cullCrowd:crowd.cull,get crowdSubmitted(){return crowd.submittedCount;},get crowdBatches(){return crowd.submittedBatches;},
-  launch,start,exit,finish,stopFollowing,update,setPaused,cheer,setQuality:crowd.setQuality,night:crowd.night,startReplay:game.startReplay,endReplay:game.endReplay,get gameReplaying(){return game.replaying;},kick:(position,yaw)=>active&&!game.active&&setting.kick(position,yaw),gameAction:game.action,beginGameCharge:game.beginCharge,releaseGameCharge:game.releaseCharge,cycleGameCamera:game.cycleCamera,cycleShotKind:game.cycleShotKind,setGameView:game.setView,showGameHelp:game.showHelp,showTeam:game.showTeam,restartGame:()=>game.network?game.network.send({type:'rematch'}):start(false,true,null,game.training),get training(){return game.active?game.training:null;},get online(){return !!game.network;},get onlineRoom(){return game.network?.code||onlineLobby.session?.code||'';},flushGameInput:()=>game.flushInput(),clearGameInput:game.clearInput,get playing(){return active&&game.active;},get gameView(){return game.view;},get gameCamera(){return game.camera;},get gameState(){return game.state;},get active(){return active;},get cinematic(){return active&&cinematic;},get paused(){return pausedNow();},isAnimating:()=>game.replaying||active&&!pausedNow()&&(game.active||cinematic&&!pending||setting.isAnimating()||redraw&&(players.root.visible||stadium.root.visible&&stadium.bowl.visible))
+  launch,start,exit,finish,stopFollowing,update,setPaused,cheer,get setupOptions(){return setup.options;},setQuality:crowd.setQuality,night:crowd.night,startReplay:game.startReplay,endReplay:game.endReplay,get gameReplaying(){return game.replaying;},kick:(position,yaw)=>active&&!game.active&&setting.kick(position,yaw),gameAction:game.action,beginGameCharge:game.beginCharge,releaseGameCharge:game.releaseCharge,cycleGameCamera:game.cycleCamera,cycleShotKind:game.cycleShotKind,setGameView:game.setView,showGameHelp:game.showHelp,showTeam:game.showTeam,restartGame:()=>game.network?game.network.send({type:'rematch'}):start(false,true,null,game.training),get training(){return game.active?game.training:null;},get online(){return !!game.network;},get onlineRoom(){return game.network?.code||onlineLobby.session?.code||'';},flushGameInput:()=>game.flushInput(),clearGameInput:game.clearInput,get playing(){return active&&game.active;},get gameView(){return game.view;},get gameCamera(){return game.camera;},get gameState(){return game.state;},get active(){return active;},get cinematic(){return active&&cinematic;},get paused(){return pausedNow();},isAnimating:()=>game.replaying||active&&!pausedNow()&&(game.active||cinematic&&!pending||setting.isAnimating()||redraw&&(players.root.visible||stadium.root.visible&&stadium.bowl.visible))
  };
 }

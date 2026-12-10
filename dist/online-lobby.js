@@ -1,9 +1,9 @@
 import {getSquadEditor,buildRulesPicker,rulesSummary} from './squad-editor.js';
 import {normalizeSelection,footballFormations} from './football-squads.js';
-import {createOnlineSession,requestOnlineSeat} from './online-client.js';
+import {createOnlineSession,requestOnlineSeat} from './online-session.js';
 import {roomCode,validRoomCode} from './online-protocol.js';
 import {footballClubs,footballTeam} from './football-teams.js';
-export function onlineInvite(code){const link=new URL(location.href);link.search='?place=pitch&night=1&experience=football&room='+code;link.hash='';return link.href;}
+export function onlineInvite(code){const link=new URL(location.href);link.search=new URLSearchParams({room:code,night:'1'}).toString();link.hash='';return link.href;}
 export async function copyOnlineInvite(session,field,toast){
  const link=onlineInvite(session.code);
  field.value=link;
@@ -33,7 +33,7 @@ export function onlineRoomFromInput(value){
  }catch{return '';}
 }
 
-export function buildOnlineLobby({getOptions,onEnter,toast,onOpen}){
+export function buildOnlineLobby({getOptions,onEnter,toast,onOpen,onRelease}){
  const $=id=>document.getElementById(id),roomInput=$('online-room-input'),dialog=$('match-dialog');
  const clubList=$('online-club-options'),clubToggle=$('online-club-toggle');
  let session=null,enteredSession=null,unsubscribe=null,busy=false,statusMessage='',invalidCode=false,inviteCode='',operation=0,clubPickerOpen=null;
@@ -46,6 +46,7 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen}){
  const homeClub=()=>session?.room?.homeClub||session?.homeClub||'bayern';
  const awayClub=()=>session?.room?.opponent||session?.opponent;
  const selectedClub=team=>session?.room?.teamChoice?session.room.clubs?.[team]:team==='home'?homeClub():awayClub();
+ function notify(message){statusMessage=message;render();toast?.(message);}
  clubList.innerHTML=footballClubs.map(club=>`<button type="button" class="online-club-card" data-online-club="${club.id}" aria-pressed="false"><span class="club-swatch" style="--shirt:${club.kit.shirt};--ink:${club.kit.ink};--stripe:${club.kit.stripe||club.kit.shirt}" aria-hidden="true">${club.code}</span><b>${club.name}</b></button>`).join('');
  const clubButtons=[...clubList.querySelectorAll('button')];
  const picker=buildRulesPicker($('online-rules-picker'),async rules=>{
@@ -131,12 +132,24 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen}){
   maybeEnter();
  }
  function saved(code){try{return JSON.parse(sessionStorage.getItem('arena-online-'+code)||'null');}catch{return null;}}
+ function rememberRoom(code,remove=false){
+  const url=new URL(location.href);
+  if(remove){
+   if(url.searchParams.get('room')!==code)return;
+   url.searchParams.delete('room');
+  }else url.searchParams.set('room',code);
+  history.replaceState(history.state,'',url);
+ }
  function releaseSession(leave=false){
   const previous=session;
   unsubscribe?.();unsubscribe=null;session=null;enteredSession=null;clubPickerOpen=null;
   const field=$('online-invite-link');field.value='';field.hidden=true;
-  if(leave)previous?.leave();
-  else previous?.close();
+  if(previous)onRelease?.(previous);
+  if(leave&&previous){
+   previous.leave();
+   rememberRoom(previous.code,true);
+   try{sessionStorage.removeItem('arena-online-'+previous.code);}catch{}
+  }else previous?.close();
  }
  async function connect(code){
   if(busy)return;
@@ -160,6 +173,7 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen}){
    });
    $('online-rules-settings').open=false;statusMessage='';render();
    await current.connect();
+   if(attempt===operation&&current===session)rememberRoom(seat.code);
   }catch(error){
    if(attempt!==operation)return;
    releaseSession();statusMessage=error.message||'连接失败，请重试。';
@@ -205,7 +219,7 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen}){
   if(!code)return;
   e.preventDefault();showInvite(code);
  };
- $('online-copy').onclick=()=>session&&copyOnlineInvite(session,$('online-invite-link'),toast);
+ $('online-copy').onclick=()=>session&&copyOnlineInvite(session,$('online-invite-link'),notify);
  $('online-leave').onclick=()=>{
   operation++;busy=false;releaseSession(true);
   statusMessage='已离开，可创建新的房间。';render();
@@ -243,7 +257,7 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen}){
   if(!canEdit()||!selectedClub(current.team))return;
   getSquadEditor().open({team:current.team,opponent:awayClub(),homeClub:homeClub(),selection:current.room?.lineups?.[current.team],onSave:async selection=>{
    const result=await current.request({type:'lineup',selection});
-   if(current===session){statusMessage='';toast?.('首发已保存');render();}
+   if(current===session)notify('首发已保存');
    return result;
   }});
  };

@@ -12,6 +12,7 @@ import {inTightWalkSpace} from './walk-motion.js';
 import {playerLinks,containsFloor} from './player-area-layout.js';
 import {alternateWalkDestination,nextWalkDestination} from './walk-continuation.js';
 import {writeHudAttribute,writeHudData,writeHudProperty} from './hud-write.js';
+import {bindTouchTap} from './touch-control.js';
 
 export function floorLabel(y,position){
  if(position){
@@ -82,23 +83,7 @@ export function buildWalkGuide(scene,geometry,{obstacles={},onChoose,onSelect,on
  const canOrient=()=>!suppressed&&!tourPaused&&lastMode==='walk'&&!arrived&&!blocked&&path.length>0;
  const orientToPath=()=>{if(canOrient())onOrient?.(path[0]);};
  orient.onclick=orientToPath;
- let bearingTouch=null,lastBearingTouch=-Infinity;
- // A touch tap after a canvas swipe can end without a browser click.
- bearing.onpointerdown=event=>{
-  if(event.pointerType==='touch'&&event.isPrimary&&canOrient())bearingTouch={id:event.pointerId,x:event.clientX,y:event.clientY};
- };
- bearing.onpointerup=event=>{
-  if(event.pointerId!==bearingTouch?.id)return;
-  const {x,y}=bearingTouch;
-  bearingTouch=null;
-  lastBearingTouch=performance.now();
-  if(Math.hypot(event.clientX-x,event.clientY-y)<=10)orientToPath();
- };
- bearing.onpointercancel=event=>{if(event.pointerId===bearingTouch?.id)bearingTouch=null;};
- bearing.onclick=event=>{
-  if(event.detail>0&&(!event.pointerType||event.pointerType==='touch')&&performance.now()-lastBearingTouch<500)return;
-  orientToPath();
- };
+ bindTouchTap(bearing,orientToPath,canOrient);
  const writeText=(element,value)=>writeHudProperty(element,'textContent',value);
  const setHint=(key,value)=>writeHudData(document.body,key,value);
  function updateArrow(angle){
