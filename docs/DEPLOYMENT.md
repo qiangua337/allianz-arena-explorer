@@ -18,6 +18,8 @@
 当前网站连接 GitHub 的 `main` 分支。将改动提交并推送后，Cloudflare Pages
 会运行 `npm run check`，检查通过后发布 `dist/` 与根目录 Functions。联机依赖的同名 Worker 需要先单独部署。
 
+改动入口、联机大厅或样式后，运行 `npm run build:front-door`，并提交生成的 `dist/arena-bootstrap.js` 与 `dist/arena-ui.css`。球场的三维模块继续按需加载。
+
 ```sh
 npm run check
 npm run deploy:multiplayer

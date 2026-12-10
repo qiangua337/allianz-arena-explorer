@@ -77,6 +77,46 @@ test('room entry accepts spaced codes and invite URLs without taking a token fro
  assert.equal(onlineRoomFromInput(site+'/'),'');
 });
 
+test('cancelling while the room HTTP response is pending restores the join form',async context=>{
+ const {get,sockets,lobby}=fixture(context,invite);
+ let receivedSignal;
+ globalThis.fetch=(_url,{signal})=>{
+  receivedSignal=signal;
+  return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+ };
+ lobby.open();
+ get('online-join-form').onsubmit({preventDefault(){}});
+ assert.equal(get('online-cancel').hidden,false);
+ get('online-cancel').onclick();
+ await flush();
+ assert.equal(receivedSignal.aborted,true);
+ assert.equal(get('online-join').disabled,false);
+ assert.equal(get('online-room-input').value,code);
+ assert.equal(sockets.length,0);
+ assert.match(get('online-message').textContent,/已取消连接/);
+});
+
+test('a host who received a seat before a failed handshake can return without creating another room',async context=>{
+ context.mock.timers.enable({apis:['Date','setTimeout']});
+ const {get,requests,sockets,lobby}=fixture(context,site,{team:'home'});
+ get('online-create').onclick();
+ await flush();
+ assert.equal(new URL(location.href).searchParams.get('room'),code);
+ context.mock.timers.tick(22001);
+ await flush();
+ assert.equal(lobby.session,null);
+ assert.equal(get('online-join').textContent,'返回房间');
+ assert.match(get('online-message').textContent,/实时连接超时/);
+ get('online-join-form').onsubmit({preventDefault(){}});
+ await flush();
+ assert.equal(requests[0][0],'/api/online/rooms');
+ assert.equal(requests[1][0],'/api/online/rooms/'+code+'/join');
+ assert.equal(requests[1][1].token,'test-token');
+ sockets.at(-1).welcome();
+ await flush();
+ assert.equal(lobby.session.team,'home');
+});
+
 test('a blocked clipboard exposes the same invite for manual copying',async context=>{
  const previous=Object.getOwnPropertyDescriptor(globalThis,'navigator');
  context.after(()=>Object.defineProperty(globalThis,'navigator',previous));

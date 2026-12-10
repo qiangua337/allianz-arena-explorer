@@ -18,6 +18,7 @@ const retryButton=document.getElementById('load-retry');
 const matchDialog=document.getElementById('match-dialog');
 const onlineStatus=document.getElementById('online-scene-status');
 const onlineRetry=document.getElementById('online-scene-retry');
+const inviteStartup=document.getElementById('invite-startup');
 // Reload a partially constructed WebGL scene in a fresh document, returning
 // to the chosen activity. The retry belongs only to this history entry.
 const retry=history.state?.arenaRetry;
@@ -90,6 +91,7 @@ function openOnline(){
  matchDialog.dataset.sceneShell='true';
  document.getElementById('online-lobby').hidden=false;
  if(!matchDialog.open)matchDialog.showModal();
+ inviteStartup.hidden=true;
  if(lobby){lobby.open();return;}
  showOnlineScene('正在准备联机房间…');
  document.getElementById('online-create').disabled=true;
@@ -98,6 +100,17 @@ function openOnline(){
   showOnlineScene();
   if(matchDialog.open)current.open();
  }).catch(()=>showOnlineScene('暂未能打开联机房间，请重新加载后重试。',true));
+}
+
+function prepareArenaStyle(){
+ const sheet=document.getElementById('arena-ui-styles');
+ if(sheet?.media==='print')sheet.media='all';
+ if(!window.arenaStylesReady)return Promise.resolve();
+ let timer;
+ return Promise.race([
+  window.arenaStylesReady,
+  new Promise(resolve=>{timer=setTimeout(()=>resolve(false),22000);})
+ ]).then(loaded=>{if(!loaded)throw Error('球场样式暂未加载');}).finally(()=>clearTimeout(timer));
 }
 
 function enter(mode){
@@ -115,7 +128,7 @@ function enter(mode){
  body.dataset.startup='loading';
  actions.hidden=false;
  retryButton.hidden=true;
- loading=Promise.all([import('./app.js?v=12000'),getOnlineLobby()])
+ loading=Promise.all([import('./app.js?v=12001'),getOnlineLobby(),prepareArenaStyle()])
   .then(([{startArena},sharedLobby])=>startArena({hub,initial,nightAtStart:night,sharedLobby}))
   .then(api=>{
    arena=api;

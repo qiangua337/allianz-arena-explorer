@@ -10,7 +10,94 @@ const room={code:seat.code,started:true,ended:false,seats:[{team:'home',connecte
 test('credentials stay in the WebSocket handshake, readiness survives an automatic reconnect, and old messages do not take over the replacement socket',async t=>{t.mock.timers.enable({apis:['setTimeout','setInterval','Date']});FakeSocket.instances=[];const session=createOnlineSession(seat,{origin:'https://arena.example',WebSocketClass:FakeSocket});try{const promise=session.connect(),first=FakeSocket.instances[0];assert.equal(new URL(first.url).search,'');assert.ok(first.protocols.includes('seat.'+seat.token));first.message({type:'welcome',protocol:2,room});await promise;session.setReady(true);first.close(1006);assert.equal(session.connection,'reconnecting');t.mock.timers.tick(501);const next=FakeSocket.instances[1];assert.ok(next.protocols.includes('ready-v1'));next.message({type:'welcome',protocol:2,room});assert.equal(session.connection,'connected');assert.ok(next.messages.some(p=>p.type==='ready'&&p.ready));first.message({type:'state',room:{...room,ended:true}});assert.equal(session.room.ended,false);}finally{session.close();}});
 test('a replaced seat closes rather than repeatedly reconnecting and kicking the other device',async()=>{FakeSocket.instances=[];const session=createOnlineSession(seat,{origin:'https://arena.example',WebSocketClass:FakeSocket}),promise=session.connect(),socket=FakeSocket.instances[0];socket.message({type:'welcome',protocol:2,room});await promise;socket.close(4001,'席位已在别处连接');assert.equal(session.connection,'closed');assert.equal(session.error,'席位已在别处连接');});
 test('online client submits bounded input without advancing its own score, clock or free-ball physics, and freezes immediately on disconnect',()=>{const sim=createFootballSimulation({humanTeams:['home','away'],opponent:'madrid'});for(let i=0;i<240;i++)sim.update(1/60);const sent=[],listeners=new Set(),session={...seat,room,packet:packOnlineState(sim.state),connection:'connected',subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},sendInput(input){sent.push(input);},send(p){sent.push(p);return true;},setReady(v){sent.push({ready:v});},leave(){}};const client=createOnlineSimulation(session),ball={...client.state.ball},time=client.state.elapsed;for(let i=0;i<60;i++)client.update(1/60,{x:1,z:1});assert.deepEqual(client.state.ball,ball);assert.equal(client.state.elapsed,time);assert.equal(client.state.controlledId,'away-1');assert.ok(sent.length<=21);assert.ok(sent.every(i=>Math.hypot(i.x,i.z)<=1));session.connection='reconnecting';for(const fn of listeners)fn();assert.equal(client.state.paused,true);assert.equal(client.action('shoot'),false);client.ready();assert.deepEqual(sent.at(-1),{ready:true});client.dispose();});
-test('HTTP room errors are readable and malformed codes never make a network request',async()=>{let calls=0;await assert.rejects(requestOnlineSeat('bad',{},()=>{calls++;}),/8 位/);assert.equal(calls,0);await assert.rejects(requestOnlineSeat('ABCD2345',{},async()=>({ok:false,json:async()=>({error:'房间已满'})})),/房间已满/);await assert.rejects(requestOnlineSeat('',{},async()=>{throw Error('network');}),/连接失败或超时/);});
+test('room errors distinguish bad codes, full rooms, and join or create network failures',async()=>{
+ let calls=0;
+ await assert.rejects(requestOnlineSeat('bad',{},()=>{calls++;}),/8 位/);
+ assert.equal(calls,0);
+ await assert.rejects(requestOnlineSeat('ABCD2345',{},async()=>({ok:false,json:async()=>({error:'房间已满'})})),/房间已满/);
+ const fail=async()=>{throw Error('network');};
+ await assert.rejects(requestOnlineSeat('',{},fail),/创建房间连接失败/);
+ await assert.rejects(requestOnlineSeat('ABCD2345',{},fail),/加入房间连接失败/);
+ await assert.rejects(requestOnlineSeat('',{},async()=>({ok:true,json:async()=>null})),/未收到有效的房间席位/);
+});
+
+test('the join deadline still applies after receiving response headers',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const request=requestOnlineSeat('ABCD2345',{},async(_url,{signal})=>({
+  ok:true,json:()=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}))
+ }));
+ await Promise.resolve();
+ const failure=assert.rejects(request,{name:'TimeoutError',message:/加入房间超时/});
+ t.mock.timers.tick(12001);
+ await failure;
+});
+
+test('a cancelled room request aborts the transfer without relabelling it as a timeout',async()=>{
+ const controller=new AbortController();
+ let actualSignal;
+ const request=requestOnlineSeat('',{},(_url,{signal})=>{
+  actualSignal=signal;
+  return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+ },controller.signal);
+ const failure=assert.rejects(request,{name:'AbortError'});
+ controller.abort();
+ await failure;
+ assert.equal(actualSignal.aborted,true);
+});
+
+test('first connection stays open for an additional handshake when the first try stalls',async t=>{
+ t.mock.timers.enable({apis:['setTimeout','setInterval','Date']});
+ FakeSocket.instances=[];
+ const session=createOnlineSession(seat,{origin:'https://arena.example',WebSocketClass:FakeSocket});
+ try{
+  const ready=session.connect();
+  t.mock.timers.tick(8010);
+  assert.equal(session.transportStage,'retry');
+  t.mock.timers.tick(6990);
+  assert.equal(FakeSocket.instances.length,2);
+  FakeSocket.instances[1].message({type:'welcome',protocol:2,room});
+  assert.equal(await ready,session);
+  assert.equal(session.transportStage,'connected');
+ }finally{session.close();}
+});
+
+test('an upgraded socket has a separate room-state waiting stage and deadline',async t=>{
+ t.mock.timers.enable({apis:['setTimeout','setInterval','Date']});
+ FakeSocket.instances=[];
+ const session=createOnlineSession(seat,{origin:'https://arena.example',WebSocketClass:FakeSocket});
+ try{
+  const ready=session.connect();
+  t.mock.timers.tick(7500);
+  const socket=FakeSocket.instances[0];
+  socket.onopen();
+  assert.equal(session.transportStage,'welcome');
+  t.mock.timers.tick(4000);
+  assert.equal(FakeSocket.instances.length,1);
+  socket.message({type:'welcome',protocol:2,room});
+  await ready;
+  assert.equal(session.transportStage,'connected');
+ }finally{session.close();}
+});
+
+test('a transport that throws while opening is retried within the first room deadline',async t=>{
+ t.mock.timers.enable({apis:['setTimeout','setInterval','Date']});
+ FakeSocket.instances=[];
+ let opens=0;
+ class FlakySocket extends FakeSocket{
+  constructor(...args){
+   if(!opens++)throw Error('socket could not be opened');
+   super(...args);
+  }
+ }
+ const session=createOnlineSession(seat,{origin:'https://arena.example',WebSocketClass:FlakySocket});
+ try{
+  const ready=session.connect();
+  assert.equal(session.transportStage,'retry');
+  t.mock.timers.tick(501);
+  FakeSocket.instances[0].message({type:'welcome',protocol:2,room});
+  assert.equal(await ready,session);
+ }finally{session.close();}
+});
 
 test('saved assistance and shot preferences reach the room before model readiness can start kickoff',()=>{const sent=[],session={...seat,room:{...room,started:false},connection:'connected',subscribe(){return()=>{};},send(p){sent.push(p);return true;},setReady(ready){sent.push({type:'ready',ready});},leave(){}};const client=createOnlineSimulation(session,{controlMode:'assisted',shotKind:'lob'});client.ready();assert.deepEqual(sent,[{type:'mode',mode:'assisted'},{type:'shot-kind',kind:'lob'},{type:'ready',ready:true}]);assert.equal(client.state.paused,true);client.dispose();});
 

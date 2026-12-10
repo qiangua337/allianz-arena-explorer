@@ -360,6 +360,32 @@ test('unchanged online pauses stop actor uploads while retaining neutral input h
  }
 });
 
+test('the online kickoff overlay identifies the remaining readiness stage',()=>{
+ const {game,node}=fixture(true);
+ const server=createFootballSimulation({humanTeams:['home','away']});
+ server.setPaused(true);
+ const listeners=new Set();
+ const session={team:'home',opponent:'dortmund',code:'ABCDEFGH',connection:'connected',latency:40,
+  room:{started:false,seats:[{team:'home',connected:true,ready:true},{team:'away',connected:true,ready:false}]},
+  packet:packOnlineState(server.state,1),subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},
+  setReady(){},send(){return true;},sendInput(){return 1;},leave(){}
+ };
+ game.start({},session);
+ game.ready();
+ assert.equal(node('game-overlay-title').textContent,'等待朋友加载');
+ assert.match(node('game-overlay-description').textContent,/本队已准备/);
+ function publish(connected,ready){
+  session.room={...session.room,seats:[session.room.seats[0],{team:'away',connected,ready}]};
+  for(const receive of listeners)receive();
+  run(game,1/60);
+ }
+ publish(false,false);
+ assert.equal(node('game-overlay-title').textContent,'等待朋友连接');
+ publish(true,true);
+ assert.equal(node('game-overlay-title').textContent,'正在同步开球');
+ game.exit();
+});
+
 test('cheering works independently of ball possession and cannot fire during loading, pause or after exit',()=>{
  const f=fixture(),cheer=f.node('game-cheer');f.game.start();cheer.onclick();assert.equal(f.cheers,0);f.game.ready();run(f.game,3.1);const before=JSON.stringify(f.game.state);cheer.onclick();assert.equal(f.cheers,1);assert.equal(JSON.stringify(f.game.state),before,'cheering never changes the score, ball or player state');f.game.state.ball.ownerId='away-1';cheer.onclick();assert.equal(f.cheers,2);f.game.setPaused(true);assert.equal(cheer.disabled,true);cheer.onclick();assert.equal(f.cheers,2);f.game.exit();cheer.onclick();assert.equal(f.cheers,2);
 });

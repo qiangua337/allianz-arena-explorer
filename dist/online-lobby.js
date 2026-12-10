@@ -37,6 +37,7 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen,onRelease}){
  const $=id=>document.getElementById(id),roomInput=$('online-room-input'),dialog=$('match-dialog');
  const clubList=$('online-club-options'),clubToggle=$('online-club-toggle');
  let session=null,enteredSession=null,unsubscribe=null,busy=false,statusMessage='',invalidCode=false,inviteCode='',operation=0,clubPickerOpen=null;
+ let seatRequest=null,claimedSeat=null;
  const idleMessage='输入 8 位房间码，或粘贴朋友发来的邀请链接。';
  const formatCode=code=>code.slice(0,4)+' '+code.slice(4);
  const bothConfirmed=room=>Boolean(room?.confirmed?.home&&room?.confirmed?.away);
@@ -84,10 +85,13 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen,onRelease}){
   $('online-lobby-idle').hidden=!!session;
   $('online-lobby-room').hidden=!session;
   $('online-create').disabled=$('online-join').disabled=roomInput.disabled=busy;
+  $('online-cancel').hidden=!seatRequest;
   roomInput.setAttribute('aria-invalid',String(invalidCode));
   const message=$('online-message');
   if(!session){
    const options=getOptions();
+   const code=onlineRoomFromInput(roomInput.value);
+   $('online-join').textContent=code&&saved(code)?'返回房间':'加入房间';
    $('online-fixture-summary').textContent='房间赛制 · '+rulesSummary(options.rules);
    message.textContent=statusMessage||idleMessage;
    return;
@@ -122,7 +126,7 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen,onRelease}){
   $('online-ready').disabled=!isConnected||busy||waitingForConfirmation&&(!bothClubs(room)||bothConfirmed(room));
   $('online-ready').textContent=room?.started?'返回比赛 →':!waitingForConfirmation?'阵容就绪 · 准备进入球场 →':
    bothConfirmed(room)?'正在进入球场…':isConfirmed?'取消确认':!ownClub?'请先选择球队':!bothClubs(room)?'等待对方选队':'确认球队与阵容';
-  const roomMessage=!isConnected?'正在连接比赛服务器…':room?.started?'连接已恢复，可以返回比赛。':
+  const roomMessage=!isConnected?session.transportStage==='welcome'?'实时连接已打开，正在等待房间状态…':'正在连接比赛服务器…':room?.started?'连接已恢复，可以返回比赛。':
    waitingForConfirmation?!friend?.connected?'等待朋友加入。你可以先选队。':
     !ownClub?'请选择你的球队。':!bothClubs(room)?'对方正在选择球队，你可以先调整阵容。':
      bothConfirmed(room)?'双方已确认，球场加载完成后开球。':isConfirmed?'已确认，等待对方。':
@@ -131,7 +135,10 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen,onRelease}){
   message.textContent=session.error||statusMessage||roomMessage;
   maybeEnter();
  }
- function saved(code){try{return JSON.parse(sessionStorage.getItem('arena-online-'+code)||'null');}catch{return null;}}
+ function saved(code){
+  if(claimedSeat?.code===code)return claimedSeat;
+  try{return JSON.parse(sessionStorage.getItem('arena-online-'+code)||'null');}catch{return null;}
+ }
  function rememberRoom(code,remove=false){
   const url=new URL(location.href);
   if(remove){
@@ -148,37 +155,42 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen,onRelease}){
   if(leave&&previous){
    previous.leave();
    rememberRoom(previous.code,true);
+   if(claimedSeat?.code===previous.code)claimedSeat=null;
    try{sessionStorage.removeItem('arena-online-'+previous.code);}catch{}
   }else previous?.close();
  }
  async function connect(code){
   if(busy)return;
   const attempt=++operation;
+  const request=seatRequest=new AbortController();
   busy=true;invalidCode=false;inviteCode='';statusMessage=code?'正在加入房间…':'正在创建房间…';
   render();
   try{
    const existing=code?saved(code):null,options=getOptions();
-   const seat=await requestOnlineSeat(code,code?{token:existing?.token}:{teamChoice:true,rules:options.rules});
+   const seat=await requestOnlineSeat(code,code?{token:existing?.token}:{teamChoice:true,rules:options.rules},undefined,request.signal);
    if(attempt!==operation)return;
+   seatRequest=null;
    releaseSession();
    const current=createOnlineSession(seat);session=current;
+   claimedSeat=seat;
+   roomInput.value=seat.code;
    try{sessionStorage.setItem('arena-online-'+seat.code,JSON.stringify(seat));}catch{}
-   let previousRoom,previousConnection,previousError;
+   rememberRoom(seat.code);
+   let previousRoom,previousConnection,previousError,previousStage;
    unsubscribe=current.subscribe(()=>{
     // Live match packets usually share the same room object and require no lobby update.
-    const {room,connection,error}=current;
-    if(room===previousRoom&&connection===previousConnection&&error===previousError)return;
-    previousRoom=room;previousConnection=connection;previousError=error;
+    const {room,connection,error,transportStage}=current;
+    if(room===previousRoom&&connection===previousConnection&&error===previousError&&transportStage===previousStage)return;
+    previousRoom=room;previousConnection=connection;previousError=error;previousStage=transportStage;
     render();
    });
    $('online-rules-settings').open=false;statusMessage='';render();
    await current.connect();
-   if(attempt===operation&&current===session)rememberRoom(seat.code);
   }catch(error){
    if(attempt!==operation)return;
    releaseSession();statusMessage=error.message||'连接失败，请重试。';
   }finally{
-   if(attempt===operation){busy=false;render();}
+   if(attempt===operation){seatRequest=null;busy=false;render();}
   }
  }
  function showInvite(code){
@@ -200,6 +212,11 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen,onRelease}){
 
  $('match-online').onclick=open;
  $('online-create').onclick=()=>connect();
+ $('online-cancel').onclick=()=>{
+  if(!seatRequest)return;
+  operation++;seatRequest.abort();seatRequest=null;busy=false;
+  statusMessage='已取消连接。';render();
+ };
  $('online-join-form').onsubmit=e=>{
   e.preventDefault();
   if(busy)return;
@@ -211,8 +228,10 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen,onRelease}){
   roomInput.value=code;connect(code);
  };
  roomInput.oninput=()=>{
-  if(!invalidCode&&(!inviteCode||roomInput.value===inviteCode))return;
-  invalidCode=false;inviteCode='';statusMessage='';render();
+  if(invalidCode||inviteCode&&roomInput.value!==inviteCode){
+   invalidCode=false;inviteCode='';statusMessage='';
+  }
+  render();
  };
  roomInput.onpaste=e=>{
   const code=onlineRoomFromInput(e.clipboardData?.getData('text'));
@@ -263,7 +282,7 @@ export function buildOnlineLobby({getOptions,onEnter,toast,onOpen,onRelease}){
  };
  render();
  return{open,reset(){
-  operation++;busy=false;invalidCode=false;inviteCode='';releaseSession();statusMessage='';roomInput.value='';
+  operation++;seatRequest?.abort();seatRequest=null;busy=false;invalidCode=false;inviteCode='';releaseSession();claimedSeat=null;statusMessage='';roomInput.value='';
   const url=new URL(location.href);url.searchParams.delete('room');history.replaceState(null,'',url);
   render();
  },get session(){return session;}};

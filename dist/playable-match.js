@@ -126,7 +126,10 @@ export function buildPlayableMatch({scene,stadium,players,audio,onCamera,onView,
   write('game-resume','hidden',pending||failed||done);write('game-restart','hidden',pending);write('game-change-match','hidden',pending);if(!s.training)write('game-restart','textContent',failed?'重试加载':'重新开球');if(!s.training)write('game-change-match','textContent','更换对手与难度 →');
   const friend=network?.room?.seats.find(p=>p.team!==localTeam),friendOffline=friend?.connected===false;
   if(network){const waiting=!network.room?.started,closed=network.connection==='closed'||network.room?.ended,reconnecting=network.connection!=='connected',own=network.room?.seats.find(p=>p.team===network.team);write('game-online-info','hidden',false);write('game-online-code','textContent',network.code);
-   if(!failed&&!pending&&!done){if(!s.training)write('game-overlay-title','textContent',closed?'房间已结束':reconnecting?'正在重新连接':waiting?'等待朋友准备':friendOffline?'等待朋友重新连接':friend?.paused?'朋友暂停了比赛':'比赛已暂停');if(!s.training)write('game-overlay-description','textContent',closed?network.error||'请退出后重新创建房间。':reconnecting||friendOffline&&!waiting?'比赛已冻结，两边恢复连接后可继续。':waiting?'邀请朋友加入，双方加载完成后自动开球。':friend?.paused&&!own?.paused?'等待朋友点击继续。':'点击继续比赛，两边都取消暂停后恢复。');}
+   if(!failed&&!pending&&!done){
+    if(!s.training)write('game-overlay-title','textContent',closed?'房间已结束':reconnecting?'正在重新连接':waiting?(friendOffline?'等待朋友连接':!own?.ready?'等待本队准备':friend?.ready?'正在同步开球':'等待朋友加载'):friendOffline?'等待朋友重新连接':friend?.paused?'朋友暂停了比赛':'比赛已暂停');
+    if(!s.training)write('game-overlay-description','textContent',closed?network.error||'请退出后重新创建房间。':reconnecting||friendOffline&&!waiting?'比赛已冻结，两边恢复连接后可继续。':waiting?(own?.ready?'本队已准备，双方加载完成后自动开球。':'阵容确认后，双方加载完成即可开球。'):friend?.paused&&!own?.paused?'等待朋友点击继续。':'点击继续比赛，两边都取消暂停后恢复。');
+   }
    write('game-resume','hidden',pending||failed||done||waiting||closed||reconnecting||!own?.paused);write('game-restart','hidden',pending||closed||(!done&&!failed));write('game-change-match','hidden',true);if(done)if(!s.training)write('game-restart','textContent',network.room?.rematch?.[network.team]?'已请求 · 等待朋友':'再来一场 · 双方确认');
   }else write('game-online-info','hidden',true);
   if(interval&&!pending&&!failed&&(!network||network.connection==='connected'&&!network.room?.ended)){
