@@ -20,7 +20,7 @@ export function createFootballTraining({drill='free',records=createTrainingRecor
    feedback:'训练就绪',completed:false,attempt:1,attemptLimit:definition.attemptLimit,
    targetCount:definition.targetCount,successCount:0,elapsed:0,record:records.get(definition.id),newRecord:false,
    metrics:{passes:0,completedPasses:0,shots:0,onTarget:0,goals:0,gates:0,streak:0,bestStreak:0},
-   targets:[],activeIds:trainingLayout(definition.id).map(p=>p.id)};
+   targets:[],activeIds:trainingLayout(definition.id).map(p=>p.id),resetBlocked:false};
   engine.state.training=lesson;
   pendingPass=pendingShot=recoverAt=lapStartedAt=null;gateIndex=0;lastEvent=engine.state.eventCount;
   refreshTargets();return engine.state;
@@ -40,9 +40,28 @@ export function createFootballTraining({drill='free',records=createTrainingRecor
  }
  function refreshTargets(){
   const s=engine.state;
-  if(lesson.id==='free')lesson.targets=trainingGates.map((p,i)=>({id:'gate-'+i,kind:'gate',...p,radius:1.8,active:i===gateIndex,completed:i<gateIndex}));
-  else if(lesson.id==='passing')lesson.targets=s.players.filter(p=>!p.trainingInactive).map(p=>({id:p.id,kind:'receiver',x:p.x,z:p.z,radius:1.1,active:p.id!==(s.ball.ownerId||s.controlledId),completed:false}));
-  else lesson.targets=[{id:'goal',kind:'goal',x:0,z:-52.5,radius:3.66,active:!pendingShot&&!lesson.completed,completed:lesson.completed}];
+  if(lesson.id==='free'){
+   if(!lesson.targets.length)lesson.targets=trainingGates.map((p,i)=>({id:'gate-'+i,kind:'gate',...p,radius:1.8}));
+   for(const [i,target] of lesson.targets.entries()){
+    target.active=i===gateIndex;
+    target.completed=i<gateIndex;
+   }
+  }else if(lesson.id==='passing'){
+   const owner=s.ball.ownerId||s.controlledId;
+   let i=0;
+   for(const player of s.players){
+    if(player.trainingInactive)continue;
+    const target=lesson.targets[i]??(lesson.targets[i]={kind:'receiver',radius:1.1,completed:false});
+    target.id=player.id;target.x=player.x;target.z=player.z;target.active=player.id!==owner;
+    i++;
+   }
+   lesson.targets.length=i;
+  }else{
+   const goal=lesson.targets[0]??(lesson.targets[0]={id:'goal',kind:'goal',x:0,z:-52.5,radius:3.66});
+   goal.active=!pendingShot&&!lesson.completed;
+   goal.completed=lesson.completed;
+   lesson.resetBlocked=Boolean(pendingShot&&!pendingShot.resolved);
+  }
  }
  function resetAttempt(){
   if(lesson.completed)return false;

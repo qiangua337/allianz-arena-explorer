@@ -20,7 +20,7 @@ export function buildMatchdayExperience({scene,stadium,onBegin,onPose,onFinish,o
  const setting=buildMatchdaySet(stadium.bowl,stadium.matchBall);
  if(players.preview)buildPlayerStudio(players.preview);
  let storage;try{storage=globalThis.localStorage;}catch{}const setup=buildMatchSetup(storage),trainingRecords=createTrainingRecords(storage),recordLines=new Map();
- let lastYaw=0,rosterWasPaused=false,lastCheer=-10;
+ let lastYaw=0,rosterWasPaused=false,lastCheer=-10,lastEntrancePoseAt=0;
  for(const[team,title,xi]of [['home','FC BAYERN',homeXI],['away','DORTMUND',awayXI]]){const section=document.createElement('section'),heading=document.createElement('h3');heading.textContent=title;section.append(heading);for(const player of [...xi,...substitutes.filter(p=>p.team===team)]){const row=document.createElement('div'),number=document.createElement('b'),name=document.createElement('span');row.className='roster-player';number.textContent=player.player.number;name.textContent=player.player.name+(player.keeper?' · GK':'')+(player.role==='substitute'?' · 替补':'');row.append(number,name);section.append(row);}$('match-roster-content').append(section);}
  const audio=createMatchdayAudio({onState:state=>{document.body.dataset.matchSound=state.state;$('match-volume').value=String(Math.round(state.volume*100));$('match-mute').setAttribute('aria-pressed',String(state.muted));$('match-mute').setAttribute('aria-label',state.state==='unavailable'?'重试加载看台声':state.muted?'开启看台声':'静音看台声');const labels={loading:'声浪加载中',unavailable:'声音未加载 · 点击重试',playing:'看台声浪',muted:'已静音',paused:'声音已暂停',off:'声音已关闭'};$('match-audio-status').textContent=labels[state.state]||'看台声浪';}});
  const game=buildPlayableMatch({scene,stadium,players,audio,mobile,toast,trainingRecords,onCamera:onGameCamera,onView:onGameView,onReadGameInput,getRenderCamera:getGameRenderCamera,onPause:setPaused,onRestart:()=>start(false,true,game.network,game.training),onExit:exit,onChangeMatch:()=>{const training=game.training;exit();launch(training?'training':undefined);},onCheer:cheer,onCrowdReaction:intensity=>{if(!game.training)crowd.react(worldTime,intensity);}});
@@ -67,6 +67,7 @@ export function buildMatchdayExperience({scene,stadium,onBegin,onPose,onFinish,o
   button.append(record);button.onclick=()=>start(false,true,null,drill.id);$('training-courses').append(button);
  }
  async function start(automatic=false,play=false,network=null,training=null){training=!network&&trainingDrills.some(d=>d.id===training)?training:null;const id=++token;if(game.active)game.exit(!!network&&game.network===network);active=true;cinematic=automatic;paused=false;lastGamePaused=null;pending=true;time=automatic?0:ENTRANCE_DURATION;playerSeconds=automatic?0:200;lastCountdown=-1;roared=false;stepDistance=0;lastPosition=null;panel.hidden=false;document.body.classList.add('match-active');crowd.setEnabled(!training);setting.setEnabled(!training);stadium.setMatchday?.(!training);players.root.visible=false;players.reset();
+  lastEntrancePoseAt=0;
   const options={...setup.options,...(training?{training}:{}),...(network?{opponent:network.opponent,homeClub:network.homeClub,difficulty:'regular'}:{})};
   const {home,away}=play?matchClubs(options.homeClub,options.opponent):matchClubs();
   const sound=audio.start({ambience:!training}),models=Promise.all([players.prepare(),training?true:crowd.prepare()]).then(async([,crowdReady])=>{if(!active||id!==token)return;players.setOpponent(away.id,home.id);crowd.setOpponent(away);if(!crowdReady)toast?.('观众贴图暂未载入，先显示轻量形象；重新开球可重试。');await onPrepare?.(players.root);if(!active||id!==token)return;if(!training)await onPrepare?.(crowd.root);if(!active||id!==token)return;if(play)await onPrepare?.(game.root);});dialog.close();onBegin?.({cinematic:automatic,playing:play});if(play)game.start(options,network);if(automatic)onPose?.(entranceSample(0,{reducedMotion}),{instant:true});renderUI();sound.then(value=>{if(!value&&active&&id===token)toast?.('声景暂未加载，可点击声音按钮重试；画面仍可继续体验。');},()=>{if(active&&id===token)toast?.('声景暂未加载，可点击声音按钮重试；画面仍可继续体验。');});const [modelResult]=await Promise.allSettled([models]);if(!active||id!==token)return;pending=false;if(modelResult.status==='rejected'){toast?.('球员模型未加载，请检查网络后重试。');if(play)game.fail();}else if(play)game.ready();renderUI();
@@ -85,7 +86,18 @@ export function buildMatchdayExperience({scene,stadium,onBegin,onPose,onFinish,o
   if(!paused){
    worldTime+=Math.min(dt,.25);if(!pending)playerSeconds+=Math.min(dt,.25);
    visualClock+=dt;if(visualFrame&&visualClock>=1/24){visualClock%=1/24;redraw=true;}
-   if(cinematic&&!pending){time=Math.min(ENTRANCE_DURATION,time+Math.min(dt,.25));const sample=entranceSample(time,{reducedMotion});onPose?.(sample,{dt});if(sample.countdown!==lastCountdown){lastCountdown=sample.countdown;audio.cue(sample.countdown);}if(sample.reveal>.57&&!roared){roared=true;audio.cheer();}if(sample.finished)finish();}
+   let entrance=null;
+   if(cinematic&&!pending){
+    time=Math.min(ENTRANCE_DURATION,time+Math.min(dt,.25));
+    entrance=entranceSample(time,{reducedMotion});
+    if(visualFrame){
+     onPose?.(entrance,{dt:time-lastEntrancePoseAt});
+     lastEntrancePoseAt=time;
+    }
+    if(entrance.countdown!==lastCountdown){lastCountdown=entrance.countdown;audio.cue(entrance.countdown);}
+    if(entrance.reveal>.57&&!roared){roared=true;audio.cheer();}
+    if(entrance.finished)finish();
+   }
    setting.update(dt);
    if(visualFrame){
     crowd.update(worldTime,position);
@@ -93,7 +105,7 @@ export function buildMatchdayExperience({scene,stadium,onBegin,onPose,onFinish,o
     players.root.visible=players.ready&&!pending&&(inTunnel||stadium.root.visible&&stadium.bowl.visible)&&Math.hypot(position.x,position.z)<110&&position.y<10;
     if(players.root.visible)players.update(playerSeconds,worldTime,position);
    }
-   const p=cinematic?entranceSample(time,{reducedMotion}):null,walked=lastPosition?Math.hypot(position.x-lastPosition.x,position.z-lastPosition.z):0,moving=p?p.moving:walked>.003;
+   const walked=lastPosition?Math.hypot(position.x-lastPosition.x,position.z-lastPosition.z):0,moving=entrance?entrance.moving:walked>.003;
    if(walked<2&&moving)stepDistance+=walked;if(stepDistance>.79){stepDistance%=.79;audio.footstep(steps++);}lastPosition={x:position.x,y:position.y,z:position.z};lastYaw=yaw;$('match-kick').hidden=cinematic||!setting.nearBall(position);audio.update(position,yaw,dt);
   }
   uiClock+=dt;if(uiClock>.1){uiClock=0;renderUI();}

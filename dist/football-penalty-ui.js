@@ -259,14 +259,15 @@ export function buildPenaltyControls(getElement, {onDive,onQuickShot} = {}) {
         const seconds = Math.max(1,Math.ceil((penalty.kickAllowedAt ?? 0) - (penalty.time ?? 0)));
         phase = penalty.keeperReady ? `${seconds} 秒后可射门` : '等待门将就位';
         hint = keeper ? showSelectedDive ? '已选方向 · 可以更改' : '可提前选择扑救方向' : '可以先选择落点';
-      } else if (penalty.stage === 'flight' && penalty.contactOutcome) {
-        phase = penalty.contactOutcome === 'woodwork' ? '击中门框 · 等待结果' : '扑到球 · 等待结果';
+      } else if (penalty.stage === 'flight' && (committed || penalty.contactOutcome)) {
+        phase = penalty.contactOutcome === 'woodwork' ? '击中门框 · 等待结果' :
+          penalty.contactOutcome ? '扑到球 · 等待结果' : keeper ? '正在扑救' : '射门已出脚';
       } else if (keeper && canDive) {
         if (penalty.stage === 'ready') phase = showSelectedDive ? '扑救方向已选' : '等待对手助跑';
         else if (penalty.stage === 'runup') phase = committed ? '方向已锁定' : '对手助跑';
         else phase = committed ? '正在扑救' : '对手出脚';
         if (!committed) hint = touch ? '点方向扑救 · 划动可选高低' : '1 / 2 / 3 扑救 · 方向键和空格可选高低';
-      } else if (penalty.stage === 'runup' || committed) phase = '主罚球员助跑';
+      } else if (penalty.stage === 'runup' || committed) phase = keeper ? '方向已锁定 · 对手助跑' : '主罚球员助跑';
       else if (penalty.stage === 'flight') phase = '射门已出脚';
       else if (shotReady) {
         phase = '可以射门';

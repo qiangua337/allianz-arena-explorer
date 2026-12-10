@@ -13,7 +13,10 @@ export function entranceSample(seconds,{reducedMotion=false}={}){
  const countdown=time<ENTRANCE_HOLD?Math.max(1,Math.ceil(ENTRANCE_HOLD-time)):0;
  const phase=countdown?'lineup':x<-46?'tunnel':x<-40.45?'stairs':time<ENTRANCE_WALK_END?'emerge':time<ENTRANCE_DURATION?'reveal':'free';
  const labels={lineup:'列队候场',tunnel:'跟随队友走向出口',stairs:'踏上场边台阶',emerge:'迎接全场欢呼',reveal:'这就是你的主场',free:'比赛日 · 自由漫游'};
- return{time,x,z:0,feet:entranceFloor(x),yaw:-Math.PI/2-finish*.19,pitch:.015+reveal*.075,bob:reducedMotion||!moving?0:Math.sin((time-ENTRANCE_HOLD)*Math.PI*3.3)*.022,fov:66+reveal*5,countdown,phase,label:labels[phase],reveal,moving,finished:time>=ENTRANCE_DURATION};
+ const stepEnvelope=smooth((time-ENTRANCE_HOLD)/.6)*smooth((ENTRANCE_WALK_END-time)/.7);
+ const onSteps=smooth((x+46.35)/.60)*smooth((-40.1-x)/.70);
+ const bob=reducedMotion?0:Math.sin((x+67.4)*Math.PI*2/.79)*stepEnvelope*(.022-.008*onSteps);
+ return{time,x,z:0,feet:entranceFloor(x),yaw:-Math.PI/2-finish*.19,pitch:.015+reveal*.075,bob,fov:66+reveal*5,countdown,phase,label:labels[phase],reveal,moving,finished:time>=ENTRANCE_DURATION};
 }
 export function matchdayAcoustics(position){
  const x=position.x,z=position.z,nearTunnel=Math.abs(z)<3&&x>-76&&x<-35&&position.y<7;

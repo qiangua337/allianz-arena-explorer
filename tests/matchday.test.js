@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {registerHooks} from 'node:module';
 registerHooks({resolve(specifier,context,next){return specifier==='three'?{url:new URL('../dist/vendor/three.module.js',import.meta.url).href,shortCircuit:true}:next(specifier,context);}});
-import {entranceSample,entranceFloor,matchdayAcoustics,ENTRANCE_DURATION} from '../dist/matchday-route.js';
+import {entranceSample,entranceFloor,matchdayAcoustics,ENTRANCE_DURATION,ENTRANCE_HOLD,ENTRANCE_WALK_END} from '../dist/matchday-route.js';
 import {sampleQueuePlayer} from '../dist/entrance-choreography.js';
 import {homeXI,awayXI,substitutes,officials,teamStaff,matchdayPeople} from '../dist/matchday-roster.js';
 
@@ -15,6 +15,19 @@ test('entry starts with a countdown and ends on the actual pitch floor',()=>{
 });
 test('reduced motion keeps the route but removes camera bob',()=>{
  for(let t=5;t<28;t+=.17){const a=entranceSample(t),b=entranceSample(t,{reducedMotion:true});assert.equal(a.x,b.x);assert.equal(a.feet,b.feet);assert.equal(b.bob,0);}
+});
+test('the tunnel camera takes smaller steps on the stairs and gently settles at the pitch',()=>{
+ assert.equal(entranceSample(ENTRANCE_HOLD).bob,0);
+ assert.ok(Math.abs(entranceSample(ENTRANCE_WALK_END).bob)<1e-10);
+ let previous=entranceSample(ENTRANCE_HOLD).bob,stairs=0,tunnel=0;
+ for(let frame=ENTRANCE_HOLD*60;frame<ENTRANCE_WALK_END*60;frame++){
+  const {x,bob}=entranceSample(frame/60);
+  assert.ok(Math.abs(bob-previous)<.005);
+  if(x>-45&&x<-41)stairs=Math.max(stairs,Math.abs(bob));
+  if(x>-58&&x<-50)tunnel=Math.max(tunnel,Math.abs(bob));
+  previous=bob;
+ }
+ assert.ok(tunnel>.02&&stairs<.016&&stairs>.011);
 });
 test('crowd sound opens gradually from the enclosed tunnel onto the field',()=>{
  const tunnel=matchdayAcoustics({x:-62,y:-1,z:0}),steps=matchdayAcoustics({x:-45,y:0,z:0}),pitch=matchdayAcoustics({x:-30,y:1.7,z:0});

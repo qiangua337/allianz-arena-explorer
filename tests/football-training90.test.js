@@ -43,7 +43,9 @@ test('lessons use explicitly inactive actors, not red cards or an abandoned comp
 });
 
 test('free warmup registers an actual dribbled ball crossing a marker and has no match timer',()=>{
- const game=createFootballTraining({drill:'free',duration:1});tick(game,3,{z:-1});
+ const game=createFootballTraining({drill:'free',duration:1}),targets=game.state.training.targets,firstGate=targets[0];tick(game,3,{z:-1});
+ assert.equal(game.state.training.targets,targets);
+ assert.equal(game.state.training.targets[0],firstGate);
  assert.equal(game.state.training.metrics.gates,1);assert.equal(game.state.training.targets[1].active,true);
  assert.ok(game.state.ball.z<20);assert.equal(game.state.ball.ownerId,'home-1');
  tick(game,4);assert.equal(game.state.phase,'playing');assert.equal(game.state.training.completed,false);
@@ -87,10 +89,12 @@ test('shots are real flights: a central attempt is saved and a well struck corne
   assert.equal(game.action('shoot',{direction,power}),true);
   assert.equal(game.state.ball.ownerId,null);assert.equal(game.state.training.metrics.shots,1);
   assert.equal(game.state.training.metrics.goals,0,'pressing shoot never awards a goal');
+  assert.equal(game.state.training.resetBlocked,true);
   assert.equal(game.resetAttempt(),false,'a live shot cannot be erased before its result');
   let outcome=null;
   for(let i=0;i<360&&game.state.training.attempt===1;i++){game.update(1/60);if(game.state.lastShot)outcome=game.state.lastShot.outcome;}
   assert.equal(game.state.training.attempt,2);assert.equal(outcome,goal?'goal':'parried');
+  assert.equal(game.state.training.resetBlocked,false);
   assert.equal(game.state.training.metrics.goals,goal?1:0);assert.equal(game.state.score.home,goal?1:0);
   assert.equal(game.state.training.metrics.onTarget,1);
   assert.equal(game.state.training.metrics.shots,1,'automatic reset does not fabricate another shot');

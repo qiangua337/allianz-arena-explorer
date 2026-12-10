@@ -166,8 +166,11 @@ export function buildPlayableMatch({scene,stadium,players,audio,onCamera,onView,
  }
  function renderTraining(s,{pending,failed,done}){
   const lesson=s.training;write('training-hud','hidden',!lesson);write('training-result','hidden',!lesson||!done);writeHudData(document.body,'gameTraining',lesson?.id||'');if(!lesson)return;
-  const m=lesson.metrics;write('training-title','textContent',lesson.title);write('training-progress','textContent',lesson.id==='free'?m.gates+' 标记':lesson.id==='passing'?lesson.successCount+' / '+lesson.targetCount:Math.min(lesson.attempt,lesson.attemptLimit)+' / '+lesson.attemptLimit);
-  const target=lesson.id==='free'?lesson.targets.find(t=>t.active&&!t.completed):null,player=s.players.find(p=>p.id===s.controlledId);write('training-instruction','textContent',target?'下一标记 · '+ballDirection(player,target,aimYaw):lesson.instruction);write('training-feedback','textContent',lesson.feedback);write('game-training-reset','disabled',pending||failed||done);
+  const target=lesson.id==='free'?lesson.targets.findIndex(t=>t.active&&!t.completed):-1,player=s.players.find(p=>p.id===s.controlledId);
+  const m=lesson.metrics;write('training-title','textContent',lesson.title);write('training-progress','textContent',lesson.id==='free'?'标记 '+(target+1)+' / '+lesson.targetCount:lesson.id==='passing'?lesson.successCount+' / '+lesson.targetCount:Math.min(lesson.attempt,lesson.attemptLimit)+' / '+lesson.attemptLimit);
+  write('training-instruction','textContent',target>=0?'下一标记 · '+ballDirection(player,lesson.targets[target],aimYaw):lesson.instruction);write('training-feedback','textContent',lesson.feedback);
+  write('game-training-reset','disabled',pending||failed||done||lesson.resetBlocked);
+  write('game-training-reset','title',lesson.resetBlocked?'当前射门结束后可重新摆球':'重新摆球，保留本轮成绩');
   write('training-pause','textContent',s.paused?'继续':'暂停');write('training-pause','disabled',pending||failed||done);write('game-overlay-team','hidden',true);write('game-cheer','disabled',true);writeHudAttribute($('game-ui'),'aria-label','球场训练');write('game-help-opponent','textContent',lesson.title+'：'+lesson.instruction+' '+lesson.hint);
   write('game-fixture-title','textContent','FC BAYERN · TRAINING CENTRE');write('game-overlay-title','textContent',failed?'训练暂未就绪':pending?'正在准备训练球场':done?'训练完成':'训练已暂停');write('game-overlay-description','textContent',failed?'请重试加载球员，或返回选择其他体验。':pending?'准备球员与训练标记，即刻开始。':done?lesson.feedback:lesson.hint);
   write('game-restart','textContent',failed?'重试加载':done?'再练一次':'重新开始本课');write('game-change-match','textContent','选择其他训练');write('game-resume','textContent','继续训练');write('game-replay-launch','hidden',true);
