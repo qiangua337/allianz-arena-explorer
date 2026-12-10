@@ -32,7 +32,7 @@ export default {async fetch(request,env){
 export class FootballRoom {
  constructor(ctx){this.ctx=ctx;this.meta=null;this.sim=null;this.sockets=new Map();this.inputs={};this.inputSeq={};this.appliedSeq={};this.lastInput={};this.heartbeats={};this.pauses={home:false,away:false};this.seq=0;this.timer=null;this.timerEpoch=0;this.running=false;this.pendingTick=0;this.tickRecoveries=0;this.lastTick=0;this.lastSave=0;this.lastAction={};this.rates={};this.lastRoom='';this.lastRoster=-1;
   this.snapshotSeats=new Map();
-  ctx.blockConcurrencyWhile(async()=>{this.meta=await ctx.storage.get('room')||null;const saved=await ctx.storage.get('simulation');if(this.meta?.protocol===ONLINE_PROTOCOL&&saved){this.sim=this.makeSimulation();this.sim.restore(saved);}for(const ws of ctx.getWebSockets()){const attachment=ws.deserializeAttachment();if(attachment?.team){this.setSocket(attachment.team,ws,attachment.stateDelta===true,attachment.stateFlow===true);this.heartbeats[attachment.team]=Date.now();}}if(this.meta&&this.meta.protocol!==ONLINE_PROTOCOL){await this.end('联机版本已更新，请刷新网页后重建房间');return;}if(this.meta){this.pauses=this.meta.pauses||this.pauses;this.refresh();}});
+  ctx.blockConcurrencyWhile(async()=>{this.meta=await ctx.storage.get('room')||null;const saved=await ctx.storage.get('simulation');if(this.meta?.protocol===ONLINE_PROTOCOL&&saved){this.sim=this.makeSimulation();this.sim.restore(saved);}for(const ws of ctx.getWebSockets()){const attachment=ws.deserializeAttachment();if(attachment?.team){this.setSocket(attachment.team,ws,attachment.stateDelta===true,attachment.stateFlow===true);this.heartbeats[attachment.team]=Date.now();}}if(this.meta&&this.meta.protocol!==ONLINE_PROTOCOL){await this.end('联机版本已更新，请刷新网页后重建房间');return;}if(this.meta){this.pauses=this.meta.pauses||this.pauses;if(this.refresh())await this.persist();}});
  }
  setSocket(team,ws,stateDelta,stateFlow=false){
   this.sockets.set(team,ws);
@@ -154,14 +154,21 @@ export class FootballRoom {
   if(path!=='/socket'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return error('需要实时连接',426);
   const protocols=(request.headers.get('Sec-WebSocket-Protocol')||'').split(',').map(v=>v.trim()),credential=protocols.find(p=>p.startsWith('seat.'))?.slice(5),team=TEAMS.find(t=>credential&&this.meta.tokens[t]===credential);if(!team||!protocols.includes('arena-v2'))return error('房间身份已失效，请重新加入',403);
   const pair=new WebSocketPair(),client=pair[0],server=pair[1],previous=this.sockets.get(team),stateDelta=protocols.includes(ONLINE_DELTA_CAPABILITY),stateFlow=stateDelta&&protocols.includes(ONLINE_FLOW_CAPABILITY);this.ctx.acceptWebSocket(server,[team]);server.serializeAttachment({team,stateDelta,stateFlow});this.setSocket(team,server,stateDelta,stateFlow);if(!protocols.includes('ready-v1'))this.meta.ready[team]=false;this.heartbeats[team]=now;this.inputs[team]=safeOnlineInput();this.inputSeq[team]=this.appliedSeq[team]=0;this.lastInput[team]=now;if(previous){try{previous.close(4001,'此席位已在另一个页面连接');}catch{}}
-  this.send(server,{type:'welcome',team,protocol:ONLINE_PROTOCOL,room:this.publicRoom(),...(stateFlow&&{stateFlow})});this.refresh();this.broadcast(true);return new Response(null,{status:101,webSocket:client,headers:{'Sec-WebSocket-Protocol':'arena-v2'}});
+  this.send(server,{type:'welcome',team,protocol:ONLINE_PROTOCOL,room:this.publicRoom(),...(stateFlow&&{stateFlow})});if(this.refresh())await this.persist();this.broadcast(true);return new Response(null,{status:101,webSocket:client,headers:{'Sec-WebSocket-Protocol':'arena-v2'}});
  }
  async webSocketMessage(ws,message){
   const team=ws.deserializeAttachment()?.team;if(!team||this.sockets.get(team)!==ws)return;if(typeof message!=='string'||message.length>1536){ws.close(1009,'消息过大');return;}let packet;try{packet=JSON.parse(message);}catch{return;}if(!packet||typeof packet!=='object'||Array.isArray(packet))return;const now=Date.now();
   if(packet.type==='snapshot-receipt'){this.receiveSnapshotReceipt(team,packet.seq,now);return;}
   const rate=this.rates[team];if(!rate||now-rate.at>1000)this.rates[team]={at:now,n:1};else if(++rate.n>90){ws.close(1008,'发送过于频繁，请重新加入');return;}this.heartbeats[team]=now;
-  if(packet.type==='ping'){this.refresh();this.send(ws,{type:'pong',at:packet.at});return;}
-  if(packet.type==='input'){if(packet.seq!==undefined){if(!Number.isSafeInteger(packet.seq)||packet.seq<=0||packet.seq<=(this.inputSeq[team]||0))return;this.inputSeq[team]=packet.seq;}this.inputs[team]=safeOnlineInput(packet);this.lastInput[team]=now;return;}
+  if(packet.type==='ping'){
+   if(this.refresh()){await this.persist();this.broadcast(true);}
+   this.send(ws,{type:'pong',at:packet.at});return;
+  }
+  if(packet.type==='input'){
+   if(packet.seq!==undefined){if(!Number.isSafeInteger(packet.seq)||packet.seq<=0||packet.seq<=(this.inputSeq[team]||0))return;this.inputSeq[team]=packet.seq;}
+   if(this.running){this.inputs[team]=safeOnlineInput(packet);this.lastInput[team]=now;}
+   return;
+  }
   const reply=result=>this.send(ws,{type:'result',id:packet.id,...result});
   if(packet.type==='club'){
    if(!this.meta.teamChoice||this.meta.started||this.selectionsLocked()){
@@ -210,7 +217,11 @@ export class FootballRoom {
    if(this.meta.teamChoice)this.meta.confirmed=seatFlags();
    await this.persist();this.broadcast(true);reply({ok:true});return;
   }
-  if(packet.type==='continue'){if(this.sim?.state.phase!=='interval'){reply({ok:false,error:'当前不在中场休息'});return;}this.meta.intervalReady[team]=true;if(TEAMS.every(t=>this.meta.intervalReady[t]&&this.sockets.has(t))){this.meta.intervalReady={};this.pauses={home:false,away:false};this.sim.continuePeriod();this.refresh();}await this.persist();this.broadcast(true);reply({ok:true});return;}
+  if(packet.type==='continue'){
+   if(this.sim?.state.phase!=='interval'){reply({ok:false,error:'当前不在中场休息'});return;}
+   (this.meta.intervalReady??={})[team]=true;
+   this.refresh();await this.persist();this.broadcast(true);reply({ok:true});return;
+  }
   if(packet.type==='formation'||packet.type==='substitute'){if(!this.sim||this.sim.state.phase==='fulltime'){reply({ok:false,error:'当前不能调整比赛阵容'});return;}const result=packet.type==='formation'?this.sim.setFormation(team,packet.formation):this.sim.substitute(team,packet.outId,packet.inNumber);if(result.ok){if(this.sim.state.phase==='interval')this.meta.intervalReady[team]=false;if(packet.type==='formation')this.meta.lineups[team].formation=packet.formation;await this.persist();this.broadcast(true);}reply(result);return;}
   if(packet.type==='ready'){
    if(packet.ready===true&&this.meta.teamChoice&&(!this.hasSelectedClubs()||!this.selectionsLocked())){
@@ -250,12 +261,24 @@ export class FootballRoom {
   if(connected&&ready&&!this.meta.started&&this.hasSelectedClubs()&&(!this.meta.teamChoice||this.selectionsLocked())){
    this.sim=this.makeSimulation();this.meta.started=true;
   }
+  // A confirmation can arrive while the other seat is disconnected. The
+  // replacement socket can finish the handshake without another button tap.
+  const resumedInterval=connected&&ready&&this.sim?.state.phase==='interval'&&
+   TEAMS.every(t=>this.meta.intervalReady?.[t])&&this.sim.continuePeriod();
+  if(resumedInterval){this.meta.intervalReady={};this.pauses=seatFlags();}
   const run=connected&&ready&&this.meta.started&&!TEAMS.some(t=>this.pauses[t])&&!['fulltime','interval'].includes(this.sim?.state.phase),wasRunning=this.running;this.running=!!run;if(this.sim)this.sim.setPaused(!run);
-  if(!run){this.stopTimer();this.pendingTick=0;this.lastTick=now;return;}
+  if(!run){
+   if(wasRunning)for(const team of TEAMS){
+    this.inputs[team]=safeOnlineInput();
+    this.sim.state.chargePowers[team]=0;
+   }
+   this.stopTimer();this.pendingTick=0;this.lastTick=now;return false;
+  }
   // An OPEN socket can outlive a lost/stalled callback. Heartbeats and room
   // commands repair its timer; a generation guard rejects any old queued tick.
   if(wasRunning&&(this.timer===null||now-this.lastTick>1000)){this.pendingTick+=Math.max(0,(now-this.lastTick)/1000);this.tickRecoveries++;this.stopTimer();}
   if(this.timer===null){this.lastTick=now;this.lastSave=now;const epoch=++this.timerEpoch;this.timer=setInterval(()=>{if(epoch===this.timerEpoch)this.tick();},50);}
+  return resumedInterval;
  }
  tick(){const now=Date.now();if(now>=this.meta.expiresAt){this.end('房间已到期');return;}for(const team of TEAMS){if(now-(this.heartbeats[team]||0)>20000){const ws=this.sockets.get(team);if(ws){try{ws.close(4000,'连接超时');}catch{}this.disconnected(ws);}}if(now-(this.lastInput[team]||0)>500)this.inputs[team]=safeOnlineInput();}if(this.timer===null)return;
   this.pendingTick+=Math.max(0,(now-this.lastTick)/1000);this.lastTick=now;for(const team of TEAMS){this.sim.state.chargePowers[team]=this.inputs[team]?.power||0;this.appliedSeq[team]=this.inputSeq[team]||0;}

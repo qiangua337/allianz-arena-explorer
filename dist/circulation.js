@@ -237,14 +237,17 @@ export function buildCirculation(parent){
  mesh(mergeGeometry(stairSlabs),mat(0x9b9e99,{roughness:.87,side:THREE.DoubleSide}),root).name='Sloped reinforced concrete stair soffits';
 
  // Arrival information islands sit on the sides, not in the central entrance lane.
- finishedBox(root,12,2.9,.16,0,ACCESS_BASE+2.55,104.3,pale,.035);batch.add(12.05,.055,.18,0,ACCESS_BASE+1.05,104.3,red);
+ finishedBox(root,12,2.9,.16,0,ACCESS_BASE+2.55,104.3,dark,.035);
+ for(const y of[1.13,3.97])batch.add(11.92,.045,.055,0,ACCESS_BASE+y,104.401,metal);
+ for(const x of[-5.82,-2.7,2.7,5.82])batch.add(.034,2.78,.036,x,ACCESS_BASE+2.55,104.399,metal);
+ batch.add(11.7,.025,.055,0,ACCESS_BASE+1.20,104.417,red);
  colliders.push(orientedCollider(0,104.3,12,.16,ACCESS_BASE+1.1,ACCESS_BASE+4));
- addCrest(root,2.25,-4.1,ACCESS_BASE+2.55,104.415);
- atlas.add(root,'ALLIANZ ARENA','WILLKOMMEN · MIA SAN MIA',7.4,1.25,1.4,ACCESS_BASE+2.55,104.415,0,{bg:'#e1e0d5',fg:'#30373a',accent:'#e1e0d5'});
+ addCrest(root,1.10,0,ACCESS_BASE+3.26,104.421);
+ atlas.add(root,'ALLIANZ ARENA','GÄSTESERVICE · 游客接待',4.78,1.10,0,ACCESS_BASE+2.12,104.42,0,{bg:'#293943',accent:'#293943'});
  atlas.add(root,'接待大厅','导览与咨询 · INFORMATION',5,1.8,0,ACCESS_BASE+.035,112,0,{bg:'#626361',tilt:-Math.PI/2});
  for(const x of[-8,8]){
 
-  atlas.add(root,x<0?'参观咨询':'接待中心','公共楼梯 / 草坪参观',4.35,.65,x,ACCESS_BASE+.57,108.08,0,{bg:'#aa1833'});
+  atlas.add(root,x<0?'参观咨询':'接待中心',x<0?'ARENA TOUR':'BESUCHERSERVICE',3.05,.50,x,ACCESS_BASE+.60,108.105,0,{bg:'#8e2335',accent:'#8e2335'});
 
   colliders.push(orientedCollider(x,107.5,4.85,1.35,ACCESS_BASE,ACCESS_BASE+1.3));
  }
@@ -298,13 +301,16 @@ export function buildCirculation(parent){
  roofBatch.add(clear+.35,.16,wallDepth,visit.x,visit.head-.08,(visit.backZ+visit.rampZ)/2,pale);
  for(const side of[-1,1]){
   const x=visit.x+side*(clear/2+.1);batch.add(.2,visit.head-ACCESS_BASE,wallDepth,x,(visit.head+ACCESS_BASE)/2,(visit.backZ+visit.rampZ)/2,wall);
-  batch.add(.08,.12,wallDepth,x-side*.13,ACCESS_BASE+.28,(visit.backZ+visit.rampZ)/2,red);
+  batch.add(.035,.19,wallDepth,x-side*.118,ACCESS_BASE+.095,(visit.backZ+visit.rampZ)/2,dark);
+  batch.add(.045,.036,wallDepth,x-side*.126,ACCESS_BASE+.26,(visit.backZ+visit.rampZ)/2,red);
   batch.add(.36,4.5,.75,visit.x+side*(clear/2+.12),ACCESS_BASE+2.25,visit.entryZ+.15,red);
   colliders.push(orientedCollider(x,(visit.backZ+visit.rampZ)/2,.24,wallDepth,ACCESS_BASE,visit.head));
   for(let i=0;i<5;i++){
    const z=99-i*6.7;
-   batch.add(.07,1.9,3.8,x-side*.13,ACCESS_BASE+1.55,z,red);
-   atlas.add(root,i%2?'MIA SAN MIA':'FC BAYERN',side<0?'球场参观 →':'← 球场参观',3.4,.75,x-side*.18,ACCESS_BASE+1.6,z,side<0?Math.PI/2:-Math.PI/2,{bg:'#b41b36'});
+   batch.add(.065,1.62,3.8,x-side*.13,ACCESS_BASE+1.61,z,dark);
+   batch.add(.044,.05,3.65,x-side*.166,ACCESS_BASE+.85,z,red);
+   const yaw=side<0?Math.PI/2:-Math.PI/2;
+   atlas.add(root,i%2?'草坪与看台':'球场参观',i%2?'SPIELFELD · TRIBÜNEN':'ARENA TOUR',3.35,.75,x-side*.17,ACCESS_BASE+1.65,z,yaw,{bg:'#293943',accent:'#ae2740'});
   }
  }
  batch.add(clear+.65,.85,.78,visit.x,ACCESS_BASE+4.05,visit.entryZ+.15,red);

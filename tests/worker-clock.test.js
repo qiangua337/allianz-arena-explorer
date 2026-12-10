@@ -47,6 +47,47 @@ test('pause, disconnected time and halftime waiting never become simulation debt
  await interval(f);const halfTime=f.room.sim.state.time;await f.advance(90000,{callback:false});await f.message(f.home,{type:'ping',at:f.now});assert.equal(f.room.timer,null);await continueBoth(f);await f.advance(50);assert.ok(Math.abs(f.room.sim.state.time-halfTime-.05)<1e-8);assert.equal(f.room.tickRecoveries,0);
 });
 
+test('if both seats confirmed before reconnect, the next half starts once and is persisted',async t=>{
+ const f=await fixture(t);
+ await interval(f);
+ await f.message(f.home,{type:'continue',id:1});
+ await f.room.disconnected(f.home);
+ await f.message(f.away,{type:'continue',id:2});
+ assert.equal(f.room.sim.state.phase,'interval');
+ assert.deepEqual(f.room.publicRoom().intervalReady,{home:true,away:true});
+ assert.equal(f.room.timer,null);
+ f.room.setSocket('home',f.home,false);
+ await f.message(f.home,{type:'ping',at:f.now});
+ assert.equal(f.room.sim.state.phase,'kickoff');
+ assert.equal(f.room.sim.state.competition.period,2);
+ assert.equal(f.room.sim.state.elapsed,90);
+ assert.equal(f.room.sim.state.attackDirections.home,1);
+ assert.deepEqual(f.data.get('room').intervalReady,{});
+ assert.equal(f.data.get('simulation').state.competition.period,2);
+ const kickoff=f.room.sim.state.stoppageId;
+ await f.message(f.away,{type:'ping',at:f.now});
+ assert.equal(f.room.sim.state.stoppageId,kickoff);
+});
+
+test('pausing a live room discards both old and in-pause movement and charge',async t=>{
+ const f=await fixture(t);
+ for(let i=0;i<80;i++)await f.advance(50);
+ await f.message(f.away,{type:'input',seq:1,x:1,charging:true,power:.7});
+ await f.advance(50);
+ assert.equal(f.room.sim.state.chargePowers.away,.7);
+ await f.message(f.home,{type:'pause',paused:true});
+ assert.equal(f.room.sim.state.chargePowers.away,0);
+ await f.message(f.away,{type:'input',seq:2,z:1,charging:true,power:.9});
+ await f.message(f.home,{type:'pause',paused:false});
+ await f.advance(50);
+ assert.equal(f.room.sim.state.chargePowers.away,0);
+ assert.equal(Math.hypot(f.room.inputs.away.x||0,f.room.inputs.away.z||0),0);
+ await f.message(f.away,{type:'input',seq:3,z:-1});
+ await f.advance(50);
+ assert.equal(f.room.inputs.away.z,-1);
+ assert.equal(f.away.lastState.state.ack.away,3);
+});
+
 test('Durable Object reconstruction restores the second half and starts a fresh clock without replaying unloaded time',async t=>{
  const f=await fixture(t);await interval(f);await continueBoth(f);for(let i=0;i<80;i++)await f.advance(50);await f.message(f.away,{type:'input',seq:42,x:1,z:0});await f.advance(50);assert.equal(f.away.lastState.state.ack.away,42);await f.room.persist();
  const checkpoint=f.room.sim.checkpoint(),saved=[...f.data.entries()].map(([k,v])=>[k,structuredClone(v)]),restored=await fixture(t,{saved,startTime:f.now+60000});assert.deepEqual(restored.room.sim.checkpoint(),checkpoint);assert.equal(restored.room.sim.state.competition.period,2);assert.equal(restored.room.pendingTick,0);assert.notEqual(restored.room.timer,null);

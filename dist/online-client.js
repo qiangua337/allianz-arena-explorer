@@ -74,14 +74,14 @@ export function createOnlineSession(seat,{origin=globalThis.location?.origin,Web
  }
  return session;
 }
-export function createOnlineSimulation(session,settings={}, {now=()=>performance.now()}={}){
+export function createOnlineSimulation(session,settings={}, {now=()=>performance.now(),onInputInterrupted}={}){
  const room=session.room,roomRules=room?.rules||session.rules||settings.rules;
  const simulation=createFootballSimulation({...settings,homeClub:room?.homeClub??session.homeClub,opponent:room?.opponent??session.opponent,rules:roomRules,duration:roomRules?.duration||180,selections:room?.lineups||settings.selections,humanTeams:['home','away']});
  const state=simulation.state,team=session.team,prediction=createOnlinePrediction(team),interpolation=createOnlineInterpolation(),kick=createOnlineKickPresentation(team);state.controlledId=state.controlledIds[team];state.localTeam=team;state.paused=true;state.online=true;state.kickPresentation=null;state.kickAudioEventIds=[];
  const idleInput=safeOnlineInput();
  let frameClock=now(),lastInputAt=-Infinity,lastInput=null,closed=false,lastPacket=null,lastSequence=0,rawInput=null,normalizedInput=null;
  let predictionClock=frameClock,localInput=idleInput,hasInputBoundary=false;
- let pendingInput=null,inputTimer=null,lastUrgentStopAt=-Infinity;
+ let pendingInput=null,inputTimer=null,lastUrgentStopAt=-Infinity,hadLiveInput=false;
  const changedInputInterval=1000/60;
  function canSendIntent(){return !closed&&!state.paused&&session.connection==='connected'&&session.room?.started&&!session.room.ended&&['playing','penalties'].includes(state.phase);}
  function discardPendingInput(){clearTimeout(inputTimer);inputTimer=null;pendingInput=null;}
@@ -100,7 +100,12 @@ export function createOnlineSimulation(session,settings={}, {now=()=>performance
   if(session.connection!=='connected'||!session.room?.started||session.room?.ended){
    state.paused=true;prediction.clear();interpolation.clear();kick.clear(state);state.predictionSeconds=0;
   }
-  if(!canSendIntent()){discardPendingInput();resetLocalInput();}
+  const liveInput=canSendIntent();
+  if(!liveInput){
+   discardPendingInput();resetLocalInput();
+   if(hadLiveInput)onInputInterrupted?.();
+  }
+  hadLiveInput=liveInput;
   state.onlineStatus=session.connection;
  }
  const unsubscribe=session.subscribe(receive);receive();
@@ -179,7 +184,7 @@ export function createOnlineSimulation(session,settings={}, {now=()=>performance
   interpolation.update(state,dt,session.jitter||0);
   if(hasInputBoundary)advanceLocal(frameClock,localInput);
   const changed=!sameInput(safe,lastInput);
-  if(sinceSent>=interval-.001||changed&&sinceSent>=changedInputInterval-.001)sendControl(safe,frameClock);
+  if(session.connection==='connected'&&(sinceSent>=interval-.001||changed&&sinceSent>=changedInputInterval-.001))sendControl(safe,frameClock);
   else if(pendingInput){
    if(!changed)discardPendingInput();
    else pendingInput=safe;

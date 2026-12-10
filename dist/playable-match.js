@@ -41,7 +41,7 @@ function penaltyHaptic(duration,pointerType){
  device.vibrate(duration);
 }
 
-export function buildPlayableMatch({scene,stadium,players,audio,onCamera,onView,onPause,onRestart,onExit,onChangeMatch,onCheer,onCrowdReaction,onReadGameInput,getRenderCamera,toast,trainingRecords,mobile=false,now=()=>performance.now()}){
+export function buildPlayableMatch({scene,stadium,players,audio,onCamera,onView,onPause,onRestart,onExit,onChangeMatch,onCheer,onCrowdReaction,onReadGameInput,onInputInterrupted,getRenderCamera,toast,trainingRecords,mobile=false,now=()=>performance.now()}){
  let storage;try{storage=globalThis.localStorage;}catch{}
  const records=trainingRecords??createTrainingRecords(storage);
  const elements=Object.create(null),$=id=>elements[id]??=(document.getElementById(id));
@@ -67,7 +67,7 @@ export function buildPlayableMatch({scene,stadium,players,audio,onCamera,onView,
  let network=null;let config=loadMatchOptions(storage),simulation=createFootballSimulation({...settings,...config});
  let active=false,pending=false,failed=false,perspective='third',cameraMode=config.camera,trainingCameraChoice='close',uiTime=0,lastEvent=0,worldTime=0,aimYaw=0,helpWasPaused=false,cameraTime=0,visualDirty=true,charge=null,lastInput={x:0,z:0},squadEditing=false,lastRenderedPhase='',lastRenderedPaused=null;
  let lastNetworkPacket=null,pausedVisualKey='',networkStatusKey='',homeKit='',awayKit='';
- let pendingPenalty=null;
+ let pendingPenalty=null,continuing=null;
  function pendingPenaltyAction(type,penalty){
   if(!pendingPenalty||!penalty)return false;
   const pending=pendingPenalty;
@@ -124,11 +124,20 @@ export function buildPlayableMatch({scene,stadium,players,audio,onCamera,onView,
   write('game-overlay-settings','hidden',pending||failed||done);if(overlay&&more){more=false;$('game-ui').dataset.more='false';writeHudAttribute($('game-more'),'aria-expanded','false');writeHudAttribute($('game-more'),'aria-label','展开比赛设置');}write('game-overlay','hidden',!overlay);if(!s.training)write('game-overlay-title','textContent',failed?'球员暂未加载':pending?'正在准备双方球员':done?'全场结束':'比赛已暂停');
   if(!s.training)write('game-overlay-description','textContent',failed?'可以重试加载，或退出返回参观。':pending?'准备好后将倒数开球。':done?`${homeName} ${s.score.home} : ${s.score.away} ${s.fixture.short}`:'点击继续比赛，回到球场。');
   write('game-resume','hidden',pending||failed||done);write('game-restart','hidden',pending);write('game-change-match','hidden',pending);if(!s.training)write('game-restart','textContent',failed?'重试加载':'重新开球');if(!s.training)write('game-change-match','textContent','更换对手与难度 →');
-  if(network){const waiting=!network.room?.started,closed=network.connection==='closed'||network.room?.ended,reconnecting=network.connection!=='connected',own=network.room?.seats.find(p=>p.team===network.team),remote=network.room?.seats.find(p=>p.team!==network.team);write('game-online-info','hidden',false);write('game-online-code','textContent',network.code);
-   if(!failed&&!pending&&!done){if(!s.training)write('game-overlay-title','textContent',closed?'房间已结束':reconnecting?'正在重新连接':waiting?'等待朋友准备':remote?.paused?'朋友暂停了比赛':'比赛已暂停');if(!s.training)write('game-overlay-description','textContent',closed?network.error||'请退出后重新创建房间。':reconnecting?'比赛已冻结，连接恢复后可继续。':waiting?'邀请朋友加入，双方加载完成后自动开球。':remote?.paused&&!own?.paused?'等待朋友点击继续。':'点击继续比赛，两边都取消暂停后恢复。');}
+  const friend=network?.room?.seats.find(p=>p.team!==localTeam),friendOffline=friend?.connected===false;
+  if(network){const waiting=!network.room?.started,closed=network.connection==='closed'||network.room?.ended,reconnecting=network.connection!=='connected',own=network.room?.seats.find(p=>p.team===network.team);write('game-online-info','hidden',false);write('game-online-code','textContent',network.code);
+   if(!failed&&!pending&&!done){if(!s.training)write('game-overlay-title','textContent',closed?'房间已结束':reconnecting?'正在重新连接':waiting?'等待朋友准备':friendOffline?'等待朋友重新连接':friend?.paused?'朋友暂停了比赛':'比赛已暂停');if(!s.training)write('game-overlay-description','textContent',closed?network.error||'请退出后重新创建房间。':reconnecting||friendOffline&&!waiting?'比赛已冻结，两边恢复连接后可继续。':waiting?'邀请朋友加入，双方加载完成后自动开球。':friend?.paused&&!own?.paused?'等待朋友点击继续。':'点击继续比赛，两边都取消暂停后恢复。');}
    write('game-resume','hidden',pending||failed||done||waiting||closed||reconnecting||!own?.paused);write('game-restart','hidden',pending||closed||(!done&&!failed));write('game-change-match','hidden',true);if(done)if(!s.training)write('game-restart','textContent',network.room?.rematch?.[network.team]?'已请求 · 等待朋友':'再来一场 · 双方确认');
   }else write('game-online-info','hidden',true);
-  if(interval&&!pending&&!failed&&(!network||network.connection==='connected'&&!network.room?.ended)){const ready=network?.room?.intervalReady?.[localTeam];if(!s.training)write('game-overlay-title','textContent',intervalLabel(s.competition));if(!s.training)write('game-overlay-description','textContent',network?'可先调整阵型与替补；双方确认后继续。':'可先调整阵型与替补，准备好后继续。');write('game-resume','hidden',false);write('game-resume','disabled',!!ready);if(!s.training)write('game-resume','textContent',ready?'已准备 · 等待朋友':s.competition.next==='shootout'?'开始点球大战':s.competition.next===3?'开始加时赛':s.competition.next===4?'开始加时下半场':'开始下半场');write('game-restart','hidden',true);}
+  if(interval&&!pending&&!failed&&(!network||network.connection==='connected'&&!network.room?.ended)){
+   const ready=network?.room?.intervalReady?.[localTeam],sending=continuing===simulation;
+   write('game-overlay-title','textContent',intervalLabel(s.competition));
+   write('game-overlay-description','textContent',friendOffline?'朋友已断开。你可以先确认，重连后双方都准备好就会继续。':network?'可先调整阵型与替补。双方确认后继续。':'可先调整阵型与替补，准备好后继续。');
+   write('game-resume','hidden',false);
+   write('game-resume','disabled',!!ready||sending);
+   write('game-resume','textContent',ready?(friendOffline?'已准备 · 等待重连':'已准备 · 等待朋友'):sending?'正在确认…':s.competition.next==='shootout'?'开始点球大战':s.competition.next===3?'开始加时赛':s.competition.next===4?'开始加时下半场':'开始下半场');
+   write('game-restart','hidden',true);
+  }
   else{write('game-resume','disabled',false);if(!s.training)write('game-resume','textContent','继续比赛');}
   if(network&&!pending&&!failed&&!network.room?.started&&network.connection==='connected'){const own=network.room?.seats.find(p=>p.team===localTeam);if(!own?.ready){write('game-resume','hidden',false);if(!s.training)write('game-resume','textContent','确认阵容并准备');}}
   if(done&&s.competition?.result){const result=s.competition.result,winner=result.winner==='home'?homeName:result.winner?s.fixture.short:null;if(!s.training)write('game-overlay-description','textContent',result.reason==='abandoned'?'球员不足七人，比赛终止':winner?winner+'获胜':'双方战平');if(shootout)$('game-overlay-description').textContent+=' · 点球 '+shootout.home.filter(Boolean).length+' : '+shootout.away.filter(Boolean).length;}
@@ -253,10 +262,18 @@ export function buildPlayableMatch({scene,stadium,players,audio,onCamera,onView,
   return action('shoot',{power});
  }
  function clearPressure(){pressurePointers.clear();writeHudAttribute($('game-pressure'),'aria-pressed','false');}
- function clearInput({preserveKick=false}={}){
+ function resetHeldInput(){
   cancelCharge();clearPressure();
   for(const binding of instantActions)binding.clear();
   lastInput={x:0,z:0};
+ }
+ function interruptInput(){
+  resetHeldInput();
+  pendingPenalty=null;
+  onInputInterrupted?.();
+ }
+ function clearInput({preserveKick=false}={}){
+  resetHeldInput();
   if(active&&!pending&&network){
    // An interrupted gesture stops sending movement without revoking a kick
    // that has already been issued to the server.
@@ -309,7 +326,22 @@ export function buildPlayableMatch({scene,stadium,players,audio,onCamera,onView,
  });
  shoot.onclick=e=>{if(e.detail===0)action('shoot',{power:penaltyContext(simulation.state,network?.team||'home')?penaltyStandardPower:.45});};
  $('game-camera').onclick=cycleCamera;$('game-fullscreen').onclick=()=>$('fullscreen').click?.();$('game-cheer').onclick=()=>{if(active&&!pending&&!failed&&!simulation.state.paused)onCheer?.();};
- $('game-mute').onclick=()=>{if(audio.state==='unavailable')audio.start({ambience:!simulation.state.training});else audio.setMuted(!audio.muted);render();};$('game-pause').onclick=()=>onPause(!simulation.state.paused);$('game-resume').onclick=async()=>{try{if(network&&!network.room?.started){network.setReady(true);return;}if(simulation.state.phase==='interval'){await simulation.continuePeriod();if(!network)onPause(false);render();return;}onPause(false);}catch(error){toast?.(error.message);}};
+ $('game-mute').onclick=()=>{if(audio.state==='unavailable')audio.start({ambience:!simulation.state.training});else audio.setMuted(!audio.muted);render();};$('game-pause').onclick=()=>onPause(!simulation.state.paused);
+ $('game-resume').onclick=async()=>{
+  if(!active||pending||failed||continuing||$('game-resume').disabled)return;
+  if(network&&!network.room?.started){network.setReady(true);return;}
+  if(simulation.state.phase!=='interval'){onPause(false);return;}
+  if(!network){simulation.continuePeriod();onPause(false);return;}
+  const match=simulation;
+  continuing=match;
+  render();
+  try{await match.continuePeriod();}
+  catch(error){if(active&&simulation===match&&match.state.phase==='interval')toast?.(error.message);}
+  finally{
+   if(continuing===match)continuing=null;
+   if(active&&simulation===match)render();
+  }
+ };
  $('game-restart').onclick=()=>{
   if(network&&simulation.state.phase==='fulltime')return network.send({type:'rematch'});
   if(!active||pending||failed||!simulation.state.training?.completed)return onRestart();
@@ -350,9 +382,9 @@ export function buildPlayableMatch({scene,stadium,players,audio,onCamera,onView,
  $('game-replay-launch').onclick=startReplay;$('game-replay-exit').onclick=endReplay;$('game-replay-restart').onclick=()=>{if(replay){replay.elapsed=0;players.reset?.();}};
  $('game-replay-speed').onclick=()=>{if(replay){replay.speed=replay.speed===.5?1:.5;write('game-replay-speed','textContent',replay.speed===.5?'慢放 0.5×':'原速 1×');}};
  return{root:view.root,get training(){return simulation.state.training?.id||null;},get network(){return network;},get state(){return simulation.state;},get view(){return perspective;},get camera(){return cameraMode;},get active(){return active;},get replaying(){return !!replay;},startReplay,endReplay,
-  start(options={},session=null){write('game-invite-link','value','');write('game-invite-link','hidden',true);more=false;$('game-ui').dataset.more='false';writeHudAttribute($('game-more'),'aria-expanded','false');writeHudAttribute($('game-more'),'aria-label','展开比赛设置');network=session;trainingCameraChoice='close';lastNetworkPacket=null;pausedVisualKey='';networkStatusKey='';uiTime=0;replay=null;recorder.reset();document.body.classList.remove('game-replay');stadium.resetMatchEffects?.();config=matchOptions({...config,...options});saveMatchOptions(storage,config);simulation=network?createOnlineSimulation(network,{...settings,...config}):options.training?createFootballTraining({...settings,...config,drill:options.training,records,shotKind:simulation.state.shotKind}):createFootballSimulation({...settings,...config,duration:config.rules.duration,selections:{home:config.selection},shotKind:simulation.state.shotKind,allowTacticalStyles:true});active=true;pending=true;failed=false;lastEvent=0;worldTime=0;cameraTime=0;penaltyControls.clear();clearInput();view.setEnabled(true);document.body.classList.add('game-active');write('game-ui','hidden',false);setView('third');render();},
+  start(options={},session=null){write('game-invite-link','value','');write('game-invite-link','hidden',true);more=false;$('game-ui').dataset.more='false';writeHudAttribute($('game-more'),'aria-expanded','false');writeHudAttribute($('game-more'),'aria-label','展开比赛设置');network=session;continuing=pendingPenalty=null;trainingCameraChoice='close';lastNetworkPacket=null;pausedVisualKey='';networkStatusKey='';uiTime=0;replay=null;recorder.reset();document.body.classList.remove('game-replay');stadium.resetMatchEffects?.();config=matchOptions({...config,...options});saveMatchOptions(storage,config);simulation=network?createOnlineSimulation(network,{...settings,...config},{onInputInterrupted:interruptInput}):options.training?createFootballTraining({...settings,...config,drill:options.training,records,shotKind:simulation.state.shotKind}):createFootballSimulation({...settings,...config,duration:config.rules.duration,selections:{home:config.selection},shotKind:simulation.state.shotKind,allowTacticalStyles:true});active=true;pending=true;failed=false;lastEvent=0;worldTime=0;cameraTime=0;penaltyControls.clear();clearInput();view.setEnabled(true);document.body.classList.add('game-active');write('game-ui','hidden',false);setView('third');render();},
   ready(){pending=false;failed=false;simulation.ready?.();visualDirty=true;render();},fail(){pending=false;failed=true;render();},
-  exit(keepNetwork=false){simulation.dispose?.({keepSession:keepNetwork});network=null;replay=null;writeHudData(document.body,'gameReplay','false');recorder.reset();document.body.classList.remove('game-replay');write('game-replay-panel','hidden',true);active=false;pending=false;if(squadEditing)getSquadEditor().close();penaltyControls.clear();clearInput();view.setEnabled(false);trainingView.setEnabled(false);writeHudData(document.body,'gameTraining','');write('game-ui','hidden',true);$('game-help-dialog').close();document.body.classList.remove('game-active');delete document.body.dataset.gamePhase;delete document.body.dataset.tacticalStyle;},
+  exit(keepNetwork=false){simulation.dispose?.({keepSession:keepNetwork});network=null;continuing=pendingPenalty=null;replay=null;writeHudData(document.body,'gameReplay','false');recorder.reset();document.body.classList.remove('game-replay');write('game-replay-panel','hidden',true);active=false;pending=false;if(squadEditing)getSquadEditor().close();penaltyControls.clear();clearInput();view.setEnabled(false);trainingView.setEnabled(false);writeHudData(document.body,'gameTraining','');write('game-ui','hidden',true);$('game-help-dialog').close();document.body.classList.remove('game-active');delete document.body.dataset.gamePhase;delete document.body.dataset.tacticalStyle;},
   showTeam,clearInput,flushInput,setPaused(value){simulation.setPaused(value);if(value)clearInput();render();},setControlMode,cycleShotKind,setView,setCamera,cycleCamera,showHelp,action,beginCharge,releaseCharge,cancelCharge,
   projectPenalty:penaltyControls.project,
   quickPenaltyDirection:penaltyControls.quickDirection,

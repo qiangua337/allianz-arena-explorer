@@ -73,14 +73,25 @@ export function finishReception(root,batch,atlas,{floorY=-2.9,pale,red,metal,dar
  const m=palette();
  for(const x of[-8,8]){
   finishedBox(root,4.6,.92,1.12,x,floorY+.53,107.5,red,.055);finishedBox(root,4.85,.1,1.35,x,floorY+1.04,107.5,pale,.035);
-  batch.add(4.32,.12,.98,x,floorY+.06,107.5,m.dark);batch.add(4.2,.015,.035,x,floorY+.19,108.071,m.steel);
+  batch.add(4.32,.12,.98,x,floorY+.06,107.5,m.dark);
+  batch.add(4.42,.065,.045,x,floorY+.985,108.084,m.dark);
+  batch.add(4.27,.026,.036,x,floorY+.94,108.093,m.steel);
+  batch.add(4.23,.109,.038,x,floorY+.135,108.075,m.dark);
+  for(const dx of[-1.86,1.86]){
+   batch.add(.032,.63,.023,x+dx,floorY+.54,108.072,m.steel);
+   batch.add(.14,.041,.034,x+dx,floorY+.203,108.075,m.steel);
+  }
   finishedBox(root,.89,.56,.07,x,floorY+1.43,107.2,dark,.025);batch.add(.09,.28,.09,x,floorY+1.14,107.2,metal);finishedBox(root,.36,.028,.26,x,floorY+1.11,107.2,metal,.012);
+  batch.add(.62,.029,.013,x,floorY+1.36,107.24,m.steel);
+  finishedBox(root,.55,.052,.34,x+1.30,floorY+1.112,107.64,m.steel,.012);
+  finishedBox(root,.45,.019,.27,x+1.30,floorY+1.147,107.65,m.linen,.008);
+  batch.add(.43,.006,.04,x+1.30,floorY+1.158,107.55,red);
   contactShadow(root,6.3,2.7,x,floorY+.014,107.6);
  }
  // This is the real counterpart of the existing F-key information interaction.
  const kiosk=new THREE.Group();kiosk.position.set(4,floorY,110);root.add(kiosk);finishedBox(kiosk,.72,.10,.62,0,.05,0,m.dark,.04);finishedBox(kiosk,.42,1.06,.24,0,.57,0,m.steel,.025);finishedBox(kiosk,.74,.96,.11,0,1.34,0,m.dark,.035);
- atlas.add(root,'场馆导览','按 F 选择步行目的地',.65,.27,4,floorY+1.56,110.062,0,{bg:'#eef0e9',fg:'#263130',accent:'#a51935'});
- atlas.add(root,'TRIBÜNEN ↑','MUSEUM / FAN-SHOP →',.65,.43,4,floorY+1.17,110.063,0,{bg:'#e9ebe4',fg:'#2b3632',accent:'#ac1934'});
+ atlas.add(root,'场馆导览','TOUR INFORMATION',.65,.27,4,floorY+1.58,110.062,0,{bg:'#293943',accent:'#a51935'});
+ atlas.add(root,'选择目的地','按 F 或点互动提示',.65,.32,4,floorY+1.267,110.063,0,{bg:'#e9ebe4',fg:'#2b3632',accent:'#ac1934'});
  contactShadow(root,1.7,1.7,4,floorY+.012,110);
 }
 
