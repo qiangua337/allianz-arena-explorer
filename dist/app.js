@@ -72,6 +72,8 @@ let active='exterior',mode='orbit',night=false,environmentRequest=0,transition=n
 let yaw=0,pitch=0,dragging=false,lastPointer=null,walkReady=false,clock={time:performance.now(),getDelta(){const now=performance.now(),d=(now-this.time)/1000;this.time=now;return d;}},elapsed=0,frames=0,lastPerf=0,frameMs=0;
 let desiredEye=EYE_HEIGHT,walkFeet=null,pointerLockPending=false,seatStanding=null;const keys=new Set(),moveFlags=new Set(),movementPointers=new Map();const forward=v(),right=v(),step=v(),temp=v(),walkPosition=v();const ray=new THREE.Raycaster();let keyboardChargeKey=null,releasedShotAim=null;
 const mediaReduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const coarsePointer=window.matchMedia('(pointer: coarse)');
+const useTouchControls=()=>innerWidth<=1024||coarsePointer.matches;
 const touchAxes={x:0,y:0};let touchSprint=false,joystickPointer=null;
 // Orbit previews must never become the starting point of a walking route.
 const walker={position:v(...places.exterior.walk),yaw:0,pitch:0,visited:false};
@@ -84,7 +86,7 @@ const toast=text=>{clearTimeout(toastTimer);$('toast').textContent=text;$('toast
 export async function startArena({hub, initial, nightAtStart}){
  experienceHub=hub;
  $('quality').value=qualityMode;syncMatchFpsOptions();
- try{renderer=new THREE.WebGLRenderer({canvas,antialias:qualityMode==='high'||!(innerWidth<=1024||window.matchMedia('(pointer:coarse)').matches),alpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance'});}catch(error){throw new Error('当前浏览器未能启用 WebGL。请检查浏览器的硬件加速设置。',{cause:error});}
+ try{renderer=new THREE.WebGLRenderer({canvas,antialias:qualityMode==='high'||!useTouchControls(),alpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance'});}catch(error){throw new Error('当前浏览器未能启用 WebGL。请检查浏览器的硬件加速设置。',{cause:error});}
  setQuality();renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.17;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
  scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0xb8cbd6,.00082);
  camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.06,4500);camera.position.fromArray(places.exterior.pos);
@@ -94,7 +96,7 @@ export async function startArena({hub, initial, nightAtStart}){
  arenaFill=new THREE.DirectionalLight(0xdce7f5,.25);arenaFill.position.set(130,110,-150);scene.add(arenaFill);buildSky();
  $('load-status').textContent='正在加载材质与环境光…';const assetResults=await Promise.all([loadBrandAssets(),loadVisualAssets(renderer,{night:nightAtStart,progress:(n,total)=>{$('load-status').textContent='正在加载材质与环境光 '+n+' / '+total;}})]);visualAssets=assetResults[1];if(visualAssets.environments.indoor)setMaterialEnvironment(visualAssets.environments.indoor);else prepareMaterialLighting(renderer);document.body.dataset.surfaceResolution=visualAssets.resolution;document.body.dataset.assetFailures=visualAssets.failed.length;
  world=buildWorld(scene);stadium=buildStadium(scene);interiors=buildInteriors(scene,stadium.circulation);
- walkGeometry={tiers:stadium.tiers,rooms:roomSpecs};building=buildWalkBuilding(scene);serviceRooms=buildServiceRooms(scene);walkGuide=buildWalkGuide(scene,walkGeometry,{obstacles:{world:world.colliders,building:building.colliders,interiors:interiors.colliders,circulation:stadium.circulation.colliders,service:serviceRooms.walls},onChoose:()=>setNavOpen(true),onSelect:id=>{stopTour();goPlace(id,false);},onWalk:followDestination,onTeleport:teleportToDestination,onContinue:advanceWalkingTourFromGuide,onOrient:faceWalkWaypoint,nextDestination:upcomingWalkDestination});interactions=buildInteractions(scene,interiors,{toast,serviceRooms,navigate:id=>goPlace(id),setEye:y=>desiredEye=y,seats:stadium.seatPositions,onSit:seatIntoView,onStand:standFromSeat,onFocusSeat:focusArenaSeat,showInfo:showInteractiveInfo});lightBudget=buildLightBudget(scene);matchday=buildMatchdayExperience({scene,stadium,reducedMotion:mediaReduced,mobile:innerWidth<=1024,toast,onBegin:beginMatchday,onPose:applyEntrancePose,onFinish:finishMatchdayEntrance,onVisitBench:visitMatchdayBench,onGameCamera:applyGameCamera,onGameView:updateGameView,onReadGameInput:gameActionInput,getGameRenderCamera:()=>qualityMode==='high'?null:camera,onExit:restoreFromMatchday,onPrepare:root=>{applySurfaceQuality(root,qualityMode);return renderer.compileAsync(root,camera,scene);},onPause:value=>{clearWalkInput();setWalkReady(!value);}});
+ walkGeometry={tiers:stadium.tiers,rooms:roomSpecs};building=buildWalkBuilding(scene);serviceRooms=buildServiceRooms(scene);walkGuide=buildWalkGuide(scene,walkGeometry,{obstacles:{world:world.colliders,building:building.colliders,interiors:interiors.colliders,circulation:stadium.circulation.colliders,service:serviceRooms.walls},onChoose:()=>setNavOpen(true),onSelect:id=>{stopTour();goPlace(id,false);},onWalk:followDestination,onTeleport:teleportToDestination,onContinue:advanceWalkingTourFromGuide,onOrient:faceWalkWaypoint,nextDestination:upcomingWalkDestination});interactions=buildInteractions(scene,interiors,{toast,serviceRooms,navigate:id=>goPlace(id),setEye:y=>desiredEye=y,seats:stadium.seatPositions,onSit:seatIntoView,onStand:standFromSeat,onFocusSeat:focusArenaSeat,showInfo:showInteractiveInfo});lightBudget=buildLightBudget(scene);matchday=buildMatchdayExperience({scene,stadium,reducedMotion:mediaReduced,mobile:useTouchControls(),toast,onBegin:beginMatchday,onPose:applyEntrancePose,onFinish:finishMatchdayEntrance,onVisitBench:visitMatchdayBench,onGameCamera:applyGameCamera,onGameView:updateGameView,onReadGameInput:gameActionInput,getGameRenderCamera:()=>qualityMode==='high'?null:camera,onExit:restoreFromMatchday,onPrepare:root=>{applySurfaceQuality(root,qualityMode);return renderer.compileAsync(root,camera,scene);},onPause:value=>{clearWalkInput();setWalkReady(!value);}});
  matchday.setQuality(qualityMode,qualityScale);visualAssets.registerOutdoor(world.group,stadium.root);applyArchitecturalUV(stadium.root);applyArchitecturalUV(stadium.circulation.root);applyArchitecturalUV(interiors.root);applyArchitecturalUV(building.root);applyArchitecturalUV(world.group);installInteriorShading(interiors.root);installInteriorShading(stadium.circulation.root,{publicOnly:true});
  staticWalkCollision=indexWalkWalls([...serviceRooms.walls,...building.colliders,...interiors.colliders,...world.colliders,...stadium.circulation.colliders]);
  serviceDoorColliders=serviceRooms.colliders.filter(collider=>collider.dynamicDoor);
@@ -102,7 +104,7 @@ export async function startArena({hub, initial, nightAtStart}){
  setExplorationMatchMode=suspendExplorationRoots([building.root,stadium.circulation.root]);
  setObscuredExploration=suspendExplorationRoots([interiors.root,serviceRooms.root]);
  setObscuredGrounds=suspendExplorationRoots([world.group]);
- freezeArchitecture(world.group,[world.rotor]);freezeArchitecture(stadium.root,[stadium.matchBall]);freezeArchitecture(stadium.circulation.root);freezeArchitecture(interiors.root);freezeArchitecture(building.root);destinationMenu=buildDestinationMenu({onDismiss:()=>setNavOpen(false)});buildHotspots();bindUI();setNavOpen(false);document.body.dataset.mode=mode;setDayNight(nightAtStart);applySurfaceQuality(scene,qualityMode);clock.time=performance.now();document.body.dataset.version='11.3.6';document.body.dataset.seats=stadium.seatCount;document.body.dataset.panels=stadium.panelCount;
+ freezeArchitecture(world.group,[world.rotor]);freezeArchitecture(stadium.root,[stadium.matchBall]);freezeArchitecture(stadium.circulation.root);freezeArchitecture(interiors.root);freezeArchitecture(building.root);destinationMenu=buildDestinationMenu({onDismiss:()=>setNavOpen(false)});buildHotspots();bindUI();setNavOpen(false);document.body.dataset.mode=mode;setDayNight(nightAtStart);applySurfaceQuality(scene,qualityMode);clock.time=performance.now();document.body.dataset.version='11.3.7';document.body.dataset.seats=stadium.seatCount;document.body.dataset.panels=stadium.panelCount;
  const placeId=initial.get('place'),requestedPlace=Object.hasOwn(places,placeId)||Object.hasOwn(tourGoals,placeId)?placeId:null,requestedTour=walkingTourFromSearch(initial);
  if(requestedTour||initial.get('view')==='walk'){
   const place=requestedPlace||requestedTour?.stops[0]||'arcade';
@@ -244,7 +246,7 @@ function applyGameCamera(state,view,dt){
   temp.set(x,y,z).project(camera);
   return temp.set((temp.x+1)*innerWidth/2,(1-temp.y)*innerHeight/2,temp.z);
  });
- const cue=!penalty&&!state.paused&&state.phase==='playing'&&!state.replay?offscreenBallCue(temp.set(ball.x,Math.max(.11,ball.y),ball.z).project(camera),innerWidth,innerHeight):null;
+ const cue=!penalty&&!state.paused&&state.phase==='playing'&&!state.replay?offscreenBallCue(temp.set(ball.x,Math.max(.11,ball.y),ball.z).project(camera),innerWidth,innerHeight,{radar:document.body.dataset.gameRadar==='true'}):null;
  writeHudProperty(ballCue,'hidden',!cue);
  if(cue){
   writeHudProperty(ballCue.style,'transform',`translate(${Math.round(cue.x)}px,${Math.round(cue.y)}px) translate(-50%,-50%)`);
@@ -456,7 +458,7 @@ function render(timestamp){
   camera.position.lerpVectors(transition.from,transition.to,t);controls.target.lerpVectors(transition.startTarget,transition.target,t);
   if(a===1)transition=null;
  }
- const phone=innerWidth<=1024;
+ const phone=useTouchControls();
  const phase=playing?matchday.gameState?.phase:null;
  const replay=playing&&matchday.gameReplaying;
  const matchPaused=playing&&matchday.paused;
@@ -559,7 +561,7 @@ function recordFrameGap(histogram,ms){if(ms>0)histogram[Math.min(histogram.lengt
 function frameGap95(histogram,count){if(count<2)return undefined;const limit=Math.ceil(count*.95);let sum=0;for(let ms=1;ms<histogram.length;ms++){sum+=histogram[ms];if(sum>=limit)return ms;}}
 function clearMatchSample(){matchSampleTime=matchSampleFrames=matchSampleDraws=matchSampleWork=matchSampleGameWork=previousRaf=previousDraw=0;matchRafGaps.fill(0);matchDrawGaps.fill(0);}
 function resetMatchBudget(){
- const {rate}=matchFrameRate.reset({cap:matchFps,quality:qualityMode,mobile:innerWidth<=1024,online:!!matchday?.online});gameDrawBudget.reset();clearMatchSample();recoveryFrames=0;
+ const {rate}=matchFrameRate.reset({cap:matchFps,quality:qualityMode,mobile:useTouchControls(),online:!!matchday?.online});gameDrawBudget.reset();clearMatchSample();recoveryFrames=0;
  matchSampling=false;pendingMatchScale=undefined;
  document.body.dataset.targetFps=rate;document.body.dataset.matchFpsCap=matchFps;
  for(const key of ['frameGap95','matchRenderedFps','matchRafFps','matchRafGap95','matchWorkMs','matchGameWorkMs'])delete document.body.dataset[key];
@@ -584,7 +586,23 @@ function setQuality(){
  document.body.dataset.quality=qualityMode;if(scene&&modeChanged)applySurfaceQuality(scene,qualityMode);matchday?.setQuality(qualityMode,qualityScale);
 }
 
-function resize(){document.body.dataset.touch=String(innerWidth<=1024);syncDrawingBuffer();camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();frameBudget.invalidate();}
+function resize(){
+ const touch=useTouchControls(),wasTouch=document.body.dataset.touch==='true';
+ const aspect=innerWidth/innerHeight;
+ const rotated=(camera.aspect>=1)!==(aspect>=1);
+ document.body.dataset.touch=String(touch);
+ if(touch!==wasTouch||rotated&&(touch||wasTouch)){
+  clearWalkInput();
+  if(matchday?.playing){
+   matchday.clearGameInput({preserveKick:true});
+   if(matchday.gameView!=='first')gameCameraInstant=true;
+  }
+ }
+ syncDrawingBuffer();
+ camera.aspect=aspect;
+ camera.updateProjectionMatrix();
+ frameBudget.invalidate();
+}
 function updateLocationURL(){
  const query=new URLSearchParams(),room=matchday?.onlineRoom||new URLSearchParams(location.search).get('room');
  if(room)query.set('room',room);
@@ -714,7 +732,7 @@ function refreshWalkingTour(){
 }
 function stopTour(){if(!tourOn)return;tourOn=false;$('tour').innerHTML='<span>▷</span> 自动巡游 <small>15 个视角</small>';}
 function bindUI(){
- document.body.dataset.touch=String(innerWidth<=1024);
+ document.body.dataset.touch=String(useTouchControls());
  $('nav-visit-start').onclick=()=>{
   if(mode!=='walk')setMode('walk',{place:'arcade'});
   spawnEntrance();
@@ -804,7 +822,7 @@ function bindUI(){
  function releasePointer(e){if(lastPointer?.id===e.pointerId){dragging=false;lastPointer=null;document.body.classList.remove('looking');}movementPointers.delete(e.pointerId);moveFlags.clear();for(const direction of movementPointers.values())moveFlags.add(direction);}
  window.addEventListener('pointerup',releasePointer);window.addEventListener('pointercancel',releasePointer);canvas.addEventListener('lostpointercapture',releasePointer);
  document.addEventListener('museum-open',()=>{clearWalkInput();stopTour();});
- window.addEventListener('blur',()=>{if(matchday?.active){if(matchday.online)matchday.clearOnlineInput();else matchday.setPaused(true);}if(mode==='walk')setWalkReady(false);else clearWalkInput();});
+ window.addEventListener('blur',()=>{if(matchday?.active){if(matchday.online)matchday.clearGameInput();else matchday.setPaused(true);}if(mode==='walk')setWalkReady(false);else clearWalkInput();});
  window.addEventListener('pagehide',saveWalkCheckpoint);
  document.addEventListener('visibilitychange',()=>{
   clearMatchSample();
@@ -813,7 +831,7 @@ function bindUI(){
   matchSampling=false;
   if(document.hidden){
    saveWalkCheckpoint();
-   if(matchday?.active){if(matchday.online)matchday.clearOnlineInput();else matchday.setPaused(true);}
+   if(matchday?.active){if(matchday.online)matchday.clearGameInput();else matchday.setPaused(true);}
    clearWalkInput();renderer.setAnimationLoop(null);
   }else{clock.time=performance.now();renderer.setAnimationLoop(render);}
  });

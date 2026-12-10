@@ -253,7 +253,17 @@ export function buildPlayableMatch({scene,stadium,players,audio,onCamera,onView,
   return action('shoot',{power});
  }
  function clearPressure(){pressurePointers.clear();writeHudAttribute($('game-pressure'),'aria-pressed','false');}
- function clearInput(){cancelCharge();clearPressure();for(const binding of instantActions)binding.clear();shootPointer=null;lastInput={x:0,z:0};if(active&&!pending&&network)simulation.clearInput();}
+ function clearInput({preserveKick=false}={}){
+  cancelCharge();clearPressure();
+  for(const binding of instantActions)binding.clear();
+  lastInput={x:0,z:0};
+  if(active&&!pending&&network){
+   // An interrupted gesture stops sending movement without revoking a kick
+   // that has already been issued to the server.
+   if(preserveKick)flushInput();
+   else simulation.clearInput();
+  }
+ }
  const instantActions=actionButtons.map(button=>bindInstantAction(button,()=>{action(button.dataset.gameAction);$('scene').focus({preventScroll:true});}));
  $('game-penalty-ready').onclick=()=>{action('penalty-ready');$('scene').focus({preventScroll:true});};
  $('game-training-reset').onclick=()=>{if(!active||pending||failed||!simulation.state.training)return;clearInput();simulation.resetAttempt();visualDirty=true;render();};$('training-pause').onclick=()=>onPause(!simulation.state.paused);$('training-exit').onclick=onExit;

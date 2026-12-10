@@ -582,7 +582,7 @@ body.game-active #movement #touch-sprint {
   }
 }
 
-@media (max-height: 500px) and (min-width: 600px) {
+@media (max-height: 500px) and (min-width: 540px) {
   #game-ui .game-score {
     width: min(350px, calc(100% - var(--match-left) - var(--match-right) - 198px));
   }
@@ -628,7 +628,7 @@ body.game-active #game-ui .game-actions button:active:not(:disabled) {
 
 /* Both thumb controls use the same safe edge. Keep the information panels
    above the buttons even when the phone reserves space for its home bar. */
-@media (max-width: 760px), (max-height: 500px) and (min-width: 600px) {
+@media (pointer: coarse), (max-width: 760px), (max-height: 500px) and (min-width: 540px) {
   body.game-active[data-touch="true"] {
     --match-control-bottom: max(18px, calc(env(safe-area-inset-bottom, 0px) + 12px));
     --match-joystick-size: 94px;
@@ -690,7 +690,12 @@ body.game-active #game-ui .game-actions button:active:not(:disabled) {
   }
 
   body.game-active[data-touch="true"] #game-ui .game-player {
+    top: auto !important;
     bottom: calc(var(--match-control-bottom) + var(--match-joystick-size) + 10px) !important;
+  }
+
+  body.game-active[data-touch="true"] #game-ui .game-actions kbd {
+    display: none;
   }
 
   body.game-active[data-touch="true"] #game-ui .game-power {
@@ -730,6 +735,21 @@ body.game-active #game-ui .game-actions button:active:not(:disabled) {
 
   body.game-active[data-touch="true"] #game-ui .game-radar {
     bottom: var(--match-control-bottom);
+    width: 112px;
+    padding: 4px 5px 2px;
+  }
+
+  body.game-active[data-touch="true"] #game-ui .game-radar canvas {
+    width: 100%;
+    height: auto;
+  }
+
+  body.game-active[data-touch="true"] #game-ui .game-radar small {
+    line-height: 13px;
+  }
+
+  body.game-active[data-touch="true"][data-game-radar="true"] #game-ui .game-power {
+    bottom: calc(var(--match-control-bottom) + 104px);
   }
 
   body.game-active[data-touch="true"] #game-ui .game-power,

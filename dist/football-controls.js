@@ -133,9 +133,13 @@ export function ballDirection(player,ball,yaw){
  const dx=ball.x-player.x,dz=ball.z-player.z,forward=-Math.sin(yaw)*dx-Math.cos(yaw)*dz,right=Math.cos(yaw)*dx-Math.sin(yaw)*dz;
  return (Math.abs(right)>Math.abs(forward)*.65?(right>0?'右侧 →':'← 左侧'):forward>=0?'前方 ↑':'后方 ↓')+' '+Math.round(Math.hypot(dx,dz))+' m';
 }
-export function offscreenBallCue(point,width,height){
+export function offscreenBallCue(point,width,height,{radar=false}={}){
  if(![point.x,point.y,point.z,width,height].every(Number.isFinite)||width<100||height<180)return null;
- const compact=width<=1024,landscape=height<500&&width>=600,top=landscape?65:compact?112:85,bottom=height-(landscape?65:compact?190:125),left=landscape?180:25,right=width-left;if(bottom<=top||right<=left)return null;
+ const compact=width<=1024,landscape=height<=500&&width>=540;
+ const top=landscape?65:compact?112:85;
+ const bottom=height-(landscape?(radar?126:65):compact?190:125);
+ const left=landscape?180:25,right=width-left;
+ if(bottom<=top||right<=left)return null;
  const px=(point.x+1)*width/2,py=(1-point.y)*height/2,behind=point.z>1||point.z< -1;if(!behind&&px>=left&&px<=right&&py>=top&&py<=bottom)return null;
  const cx=width/2,cy=(top+bottom)/2,centered=Math.abs(point.x)+Math.abs(point.y)<.001,dx=point.x*width/2*(behind?-1:1),dy=centered?1:-point.y*height/2*(behind?-1:1),scale=Math.min((right-left)/2/Math.max(.001,Math.abs(dx)),(bottom-top)/2/Math.max(.001,Math.abs(dy)));
  return{x:cx+dx*scale,y:cy+dy*scale,angle:Math.atan2(dy,dx)*180/Math.PI};

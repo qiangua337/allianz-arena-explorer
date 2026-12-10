@@ -24,3 +24,13 @@ test('a dismissed avatar cannot push the locally predicted player away from an o
 test('match reports retain actual counts, separate shootout results and avoid rewriting an unchanged paused report',()=>{const s={fixture:{short:'皇马'},score:{home:1,away:1},stats:{home:{shots:8,onTarget:4,passes:30},away:{shots:6,onTarget:3,passes:26}},discipline:{home:{yellows:2,reds:1},away:{yellows:1,reds:0}},competition:{shootout:{home:[true,false,true],away:[true,false,false]}}},model=matchReport(s);assert.deepEqual(model.score,[1,1]);assert.deepEqual(model.penalties,[2,1]);assert.equal(model.rows.find(r=>r.label==='黄牌').home,2);assert.equal(model.rows[0].homeWidth,8/14*100);let writes=0;const root={set innerHTML(v){writes++;this.html=v;}};const report=buildMatchReport(root);report.update(s,true);report.update(s,true);assert.equal(writes,1);assert.ok(root.html.includes('点球 2 : 1'));s.stats.home.shots++;report.update(s,true);assert.equal(writes,2);report.update(s,false);assert.equal(root.hidden,true);});
 
 test('off-screen ball cues stay away from the score and touch controls and disappear for visible balls',()=>{assert.equal(offscreenBallCue({x:0,y:0,z:.5},390,844),null);for(const point of [{x:4,y:.3,z:.5},{x:-3,y:-2,z:.5},{x:.1,y:.6,z:2}]){const cue=offscreenBallCue(point,390,844);assert.ok(cue.x>=25&&cue.x<=365);assert.ok(cue.y>=112&&cue.y<=654);assert.ok(Number.isFinite(cue.angle));}assert.equal(offscreenBallCue({x:NaN,y:0,z:0},390,844),null);});
+test('a low off-screen ball has room for its cue above the landscape radar',()=>{
+ const ball={x:0,y:-2,z:.5};
+ for(const [width,height] of [[844,390],[560,320]]){
+  const normal=offscreenBallCue(ball,width,height),withRadar=offscreenBallCue(ball,width,height,{radar:true});
+  assert.equal(normal.x,width/2);
+  assert.equal(withRadar.x,normal.x);
+  assert.ok(withRadar.y>=65&&withRadar.y<=height-126);
+  assert.ok(normal.y-withRadar.y>=60);
+ }
+});
