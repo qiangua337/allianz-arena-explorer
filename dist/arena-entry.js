@@ -136,6 +136,7 @@ function enter(mode){
  retryButton.hidden=true;
  status.textContent=history.state?.arenaVisitRetried?'网络较慢，正在重新下载场馆…':'正在下载场馆与三维引擎…';
  preloadArenaModules();
+ preloadMobileLighting(night);
  let sceneDeadline;
  const dependencies=Promise.all([import(arenaModules[0]).catch(cause=>{throw new Error('场馆脚本或三维引擎下载失败',{cause});}),getOnlineLobby(),prepareArenaStyle()]);
  loading=Promise.race([dependencies,new Promise((_,reject)=>{

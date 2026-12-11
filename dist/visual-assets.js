@@ -35,8 +35,7 @@ export async function loadVisualAssets(renderer,{width=innerWidth,night=false,pr
   try{
    const mobileSource=new URL('./assets/pbr/mobile/'+stem+'.webp',import.meta.url);
    // These normal maps keep their resolution with reduced channel precision
-   // and lossless WebP encoding.
-   // The revision gives existing visitors a fresh URL despite cached originals.
+   // and lossless WebP encoding. The revision bypasses cached originals.
    if(['fabric-normal','plaster-normal','grass-normal'].includes(stem))mobileSource.searchParams.set('v','2');
    texture=await duringStartup(size===512
     ?loader.loadAsync(mobileSource.href).catch(error=>{
