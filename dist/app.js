@@ -104,7 +104,7 @@ export async function startArena({hub, initial, nightAtStart, sharedLobby, onlin
  setExplorationMatchMode=suspendExplorationRoots([building.root,stadium.circulation.root]);
  setObscuredExploration=suspendExplorationRoots([interiors.root,serviceRooms.root]);
  setObscuredGrounds=suspendExplorationRoots([world.group]);
- freezeArchitecture(world.group,[world.rotor]);freezeArchitecture(stadium.root,[stadium.matchBall]);freezeArchitecture(stadium.circulation.root);freezeArchitecture(interiors.root);freezeArchitecture(building.root);destinationMenu=buildDestinationMenu({onDismiss:()=>setNavOpen(false)});buildHotspots();bindUI();setNavOpen(false);document.body.dataset.mode=mode;setDayNight(nightAtStart);applySurfaceQuality(scene,qualityMode);clock.time=performance.now();document.body.dataset.version='12.0.12';document.body.dataset.seats=stadium.seatCount;document.body.dataset.panels=stadium.panelCount;
+ freezeArchitecture(world.group,[world.rotor]);freezeArchitecture(stadium.root,[stadium.matchBall]);freezeArchitecture(stadium.circulation.root);freezeArchitecture(interiors.root);freezeArchitecture(building.root);destinationMenu=buildDestinationMenu({onDismiss:()=>setNavOpen(false)});buildHotspots();bindUI();setNavOpen(false);document.body.dataset.mode=mode;setDayNight(nightAtStart);applySurfaceQuality(scene,qualityMode);clock.time=performance.now();document.body.dataset.version='12.0.13';document.body.dataset.seats=stadium.seatCount;document.body.dataset.panels=stadium.panelCount;
  const placeId=initial.get('place'),requestedPlace=Object.hasOwn(places,placeId)||Object.hasOwn(tourGoals,placeId)?placeId:null,requestedTour=walkingTourFromSearch(initial);
  if(requestedTour||initial.get('view')==='walk'){
   const place=requestedPlace||requestedTour?.stops[0]||'arcade';
@@ -179,17 +179,23 @@ const arenaEntry={
 };
 
 function buildSky(){
- const uniform={top:{value:new THREE.Color(0x7e9db4)},bottom:{value:new THREE.Color(0xdfe8e6)},sunDirection:{value:v(-.45,.7,.45).normalize()},night:{value:0}};
- const sm=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:uniform,vertexShader:'varying vec3 vDir; void main(){vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform vec3 top; uniform vec3 bottom; uniform vec3 sunDirection; uniform float night; varying vec3 vDir; void main(){vec3 d=normalize(vDir); float t=pow(max(d.y,0.0),0.5);vec3 c=mix(bottom,top,t);float s=pow(max(dot(d,sunDirection),0.0),250.0); c+=vec3(1.0,.85,.6)*s*(1.0-night)*1.3; gl_FragColor=vec4(c,1.0); #include <tonemapping_fragment> #include <colorspace_fragment> }'});
- // Shader includes must begin on their own lines.
- sm.fragmentShader=sm.fragmentShader.replaceAll(' #include','\n#include').replace('> }','>\n}');sky=new THREE.Mesh(new THREE.SphereGeometry(2000,32,16),sm);sky.renderOrder=-10;scene.add(sky);
+ const uniform={top:{value:new THREE.Color(0x7e9db4)},bottom:{value:new THREE.Color(0xdfe8e6)},horizon:{value:new THREE.Color()},sunDirection:{value:v(-.45,.7,.45).normalize()},night:{value:0}};
+ const sm=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:uniform,vertexShader:'varying vec3 vDir; void main(){vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:`uniform vec3 top;uniform vec3 bottom;uniform vec3 horizon;uniform vec3 sunDirection;uniform float night;varying vec3 vDir;
+void main(){
+ vec3 d=normalize(vDir);float t=smoothstep(-.15,.62,d.y);vec3 c=mix(bottom,top,t);
+ float s=pow(max(dot(d,sunDirection),0.0),92.0);c+=vec3(.76,.63,.44)*s*(1.0-night)*.52;
+ gl_FragColor=vec4(c,1.0);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ gl_FragColor.rgb=mix(horizon,gl_FragColor.rgb,smoothstep(-.02,.26,d.y));
+}`});
+ sky=new THREE.Mesh(new THREE.SphereGeometry(2000,32,16),sm);sky.renderOrder=-10;scene.add(sky);
  const random=seeded(49),pos=[];for(let i=0;i<1500;i++){const t=random()*TAU,y=random(),r=Math.sqrt(1-y*y)*1900;pos.push(Math.cos(t)*r,y*1900,Math.sin(t)*r);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));stars=new THREE.Points(g,new THREE.PointsMaterial({color:0xd9e6f9,size:1.35,sizeAttenuation:false,transparent:true,opacity:.7,depthWrite:false}));stars.visible=false;scene.add(stars);
 }
 
 function applySky(n){
  const ready=visualAssets.setTime(scene,n);
- sky.visible=!ready;
- stars.visible=n&&!ready;
+ stars.visible=n;
  frameBudget.invalidate();
  return ready;
 }
@@ -209,9 +215,10 @@ function setDayNight(n){
  dayLight.intensity=n?.22:2.65;
  dayLight.color.set(n?0x7497d1:0xffeed5);
  scene.fog.color.set(n?0x081423:0xb8cbd6);
+ sky.material.uniforms.horizon.value.copy(scene.fog.color).convertLinearToSRGB();
  scene.fog.density=n?.0016:.00082;
- sky.material.uniforms.top.value.set(n?0x020817:0x7e9db4);
- sky.material.uniforms.bottom.value.set(n?0x14243b:0xdfe8e6);
+ sky.material.uniforms.top.value.set(n?0x040b1d:0x819fb8);
+ sky.material.uniforms.bottom.value.set(n?0x14243b:0xd9e4e7);
  sky.material.uniforms.night.value=n?1:0;
  if(!applySky(n))visualAssets.prepareTime(n).then(ready=>{
   document.body.dataset.assetFailures=visualAssets.failed.length;

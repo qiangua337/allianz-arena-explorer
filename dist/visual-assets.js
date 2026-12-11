@@ -23,7 +23,7 @@ export function surfaceMaps(name,{channel=0,repeat=[1,1],strength=.2,albedo=fals
  if(result.normalMap)Object.assign(result,{bumpMap:null,bumpScale:0});return result;
 }
 export async function loadVisualAssets(renderer,{width=innerWidth,night=false,progress=()=>{},startupWait=Infinity}={}){
- const manager=new THREE.LoadingManager(),loader=new THREE.TextureLoader(manager),hdr=new HDRLoader(manager),environments={},backgrounds={};let loaded=0;
+ const manager=new THREE.LoadingManager(),loader=new THREE.TextureLoader(manager),hdr=new HDRLoader(manager),environments={};let loaded=0;
  const entries=Object.entries(surfaceBundle).flatMap(([name,channels])=>channels.map(kind=>[name,kind]));
  const size=textureResolution(width),anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
  const total=entries.length+2,failed=[];const done=()=>progress(++loaded,total);
@@ -56,7 +56,6 @@ export async function loadVisualAssets(renderer,{width=innerWidth,night=false,pr
    texture.mapping=THREE.EquirectangularReflectionMapping;
    generator??=new THREE.PMREMGenerator(renderer);
    environments[name]=generator.fromEquirectangular(texture).texture;
-   if(name!=='indoor')backgrounds[name]=texture;
    const previousFailure=failed.indexOf(entry);
    if(previousFailure!==-1)failed.splice(previousFailure,1);
    return true;
@@ -64,7 +63,7 @@ export async function loadVisualAssets(renderer,{width=innerWidth,night=false,pr
    if(!failed.includes(entry))failed.push(entry);
    return false;
   }finally{
-   if(!backgrounds[name])texture?.dispose();
+   texture?.dispose();
    if(!startupGenerator)generator?.dispose();
   }
  }
@@ -86,10 +85,7 @@ export async function loadVisualAssets(renderer,{width=innerWidth,night=false,pr
      if(!material.userData.realEnvironment){material.envMapIntensity=Math.min(material.envMapIntensity??1,.45);material.userData.realEnvironment=true;material.needsUpdate=true;}
     }
    }
-   scene.background=backgrounds[name]??null;
-   scene.backgroundIntensity=night?.015:.7;
-   scene.backgroundRotation.y=.65;
-   return !!scene.background;
+   return !!environments[name];
   },
   prepareTime(night){
    const name=timeName(night);

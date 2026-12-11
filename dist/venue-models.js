@@ -10,16 +10,29 @@ export function shellProfileSampler(points){
 export function installEtfeSurface(material){
  const before=material.onBeforeCompile,key=material.customProgramCacheKey();
  material.onBeforeCompile=function(shader,...args){before.call(this,shader,...args);
+  shader.vertexShader='attribute vec2 arenaFoil;\nvarying vec2 vArenaFoil;\n'+shader.vertexShader;
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvArenaFoil=arenaFoil;');
+  shader.fragmentShader='varying vec2 vArenaFoil;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-if(!gl_FrontFacing){
- diffuseColor.rgb=vec3(.60,.61,.55);
+float foilSeal=smoothstep(.87,.995,vArenaFoil.x);
+if(gl_FrontFacing){
+ diffuseColor.rgb*=mix(vec3(1.0,1.015,1.025),vec3(.80,.82,.83),foilSeal);
+}else{
+ diffuseColor.rgb=vec3(.57,.59,.56);
  #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
   diffuseColor.rgb*=mix(vec3(.8),vColor.rgb,.6);
  #endif
 }`);
-  shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(!gl_FrontFacing)totalEmissiveRadiance=vec3(0.);');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(!gl_FrontFacing)roughnessFactor=.86;');
- };material.customProgramCacheKey=()=>key+'|etfe-neutral-inner-membrane-v1';return material;
+  // The light falls off over the rolled crown instead of changing abruptly
+  // at a geometry-sector edge. Welds transmit less light than the film.
+  shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+if(gl_FrontFacing){
+ float crown=smoothstep(.63,.94,vArenaFoil.y);
+ totalEmissiveRadiance*=mix(1.,.12,crown)*mix(1.,.64,foilSeal);
+}else totalEmissiveRadiance=vec3(0.);`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+roughnessFactor=gl_FrontFacing?mix(roughnessFactor,.88,foilSeal):.86;`);
+ };material.customProgramCacheKey=()=>key+'|etfe-film-seal-and-light-v2';return material;
 }
 const farSeating={curved:0,coarse:0},highSeating={curved:90,coarse:Infinity},standardSeating={curved:32,coarse:100};
 export function seatingDetailLimits(high,low,playing,tunnel){return low||!high&&(playing||tunnel)?farSeating:high?highSeating:standardSeating;}

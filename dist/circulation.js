@@ -48,13 +48,48 @@ class SignAtlas{
 function architecturalTexture(type){
  return canvasTexture(1024,1024,(ctx)=>{
   let seed=851;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-  ctx.fillStyle=type==='floor'?'#a3a6a4':'#afb3b1';ctx.fillRect(0,0,1024,1024);
-  for(let i=0;i<24000;i++){const value=random();ctx.fillStyle=value<.5?'#626b6b22':'#edf0e32b';const size=.5+random()*2.5;ctx.fillRect(random()*1024,random()*1024,size,size);}
-  ctx.strokeStyle=type==='floor'?'#727a785c':'#727d7a48';ctx.lineWidth=type==='floor'?2:2.5;
   const divisions=type==='floor'?8:4;
+  const panel=1024/divisions;
+  ctx.fillStyle=type==='floor'?'#a9aca9':'#b6b7b2';ctx.fillRect(0,0,1024,1024);
+  // Broad changes happen between pours; the fine stone and fine scratches
+  // share the same single colour map as the existing joints.
+  for(let x=0;x<divisions;x++)for(let y=0;y<divisions;y++){
+   const lx=x*panel,ly=y*panel;
+   ctx.fillStyle=random()<.48?'#36474307':'#f2ead008';ctx.fillRect(lx,ly,panel,panel);
+   const gradient=ctx.createLinearGradient(lx,ly,lx+panel*.26,ly+panel);
+   gradient.addColorStop(0,'#f1efda0b');gradient.addColorStop(.38,'#fcfbf400');gradient.addColorStop(1,'#59635f0d');
+   ctx.fillStyle=gradient;ctx.fillRect(lx,ly,panel,panel);
+  }
+  for(let i=0;i<18500;i++){
+   const light=random()<.5;ctx.fillStyle=light?'#52605d20':'#f0eee02b';
+   const size=.45+random()*2.0;ctx.fillRect(random()*1024,random()*1024,size,size*.65);
+  }
+  ctx.strokeStyle=type==='floor'?'#636b6670':'#6c726554';ctx.lineWidth=type==='floor'?2:2.3;
   for(let i=0;i<=divisions;i++){const p=i*1024/divisions;ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,1024);ctx.moveTo(0,p);ctx.lineTo(1024,p);ctx.stroke();}
-  if(type==='wall'){ctx.fillStyle='#64706a50';for(let x=0;x<4;x++)for(let y=0;y<4;y++)for(const [dx,dy]of[[22,22],[233,22],[22,233],[233,233]]){ctx.beginPath();ctx.arc(x*256+dx,y*256+dy,3.5,0,TAU);ctx.fill();}}
+  if(type==='wall')for(let x=0;x<4;x++)for(let y=0;y<4;y++)for(const [dx,dy]of[[22,22],[233,22],[22,233],[233,233]]){
+   const px=x*256+dx,py=y*256+dy;
+   ctx.fillStyle='#6a716958';ctx.beginPath();ctx.arc(px,py,3.8,0,TAU);ctx.fill();
+   ctx.fillStyle='#535a5351';ctx.beginPath();ctx.arc(px,py,2.3,0,TAU);ctx.fill();
+  }
  });
+}
+
+function buildConcourseLightSpill(parent,fixtures){
+ const pool=canvasTexture(64,64,(c,w,h)=>{
+  const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
+  g.addColorStop(0,'#ffffffc6');g.addColorStop(.31,'#ffffff85');g.addColorStop(.63,'#ffffff2b');g.addColorStop(1,'#ffffff00');
+  c.fillStyle=g;c.fillRect(0,0,w,h);
+ });
+ const material=new THREE.MeshBasicMaterial({map:pool,color:0xffdcc0,transparent:true,opacity:.15,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false});
+ const patch=new THREE.PlaneGeometry(6.6,4.3).rotateX(-Math.PI/2);
+ const matrix=new THREE.Matrix4();
+ const surfaces=fixtures.map(({x,z,yaw})=>{
+  matrix.makeRotationY(yaw);matrix.setPosition(x,ACCESS_BASE+.018,z);
+  return patch.clone().applyMatrix4(matrix);
+ });
+ const light=mesh(mergeGeometry(surfaces),material,parent);light.name='Baked floor light beneath concourse fixtures';
+ patch.dispose();surfaces.forEach(surface=>surface.dispose());
+ return light;
 }
 
 export function accessRingGeometry(a,b,aa,bb,y,holes=true){
@@ -74,7 +109,7 @@ export function accessRingGeometry(a,b,aa,bb,y,holes=true){
 export function buildCirculation(parent){
  const root=new THREE.Group();root.name='Detailed entrance arcade and eight access stairs';parent.add(root);
  const roof=new THREE.Group();roof.name='Entrance arcade ceiling';root.add(roof);
- const atlas=new SignAtlas(),batch=new Batches(root),roofBatch=new Batches(roof),colliders=[],lamps=[],stairSlabs=[];let lightingNight=false;
+ const atlas=new SignAtlas(),batch=new Batches(root),roofBatch=new Batches(roof),colliders=[],lamps=[],stairSlabs=[],ceilingFixtures=[];let lightingNight=false;
  const floor=mat(0xf1f2ed,{map:repeatTex(architecturalTexture('floor'),1,1),roughness:.86,side:THREE.DoubleSide,...surfaceMaps('concrete',{channel:1,repeat:[.55,.55],strength:.12})});
  const wall=mat(0xe3e6e1,{map:repeatTex(architecturalTexture('wall'),2,2),roughness:.9,side:THREE.DoubleSide,...surfaceMaps('concrete',{channel:1,repeat:[.5,.5],strength:.16})});
  const column=mat(0xadb3ac,{roughness:.87}),edge=mat(0x555f63,{roughness:.6}),metal=mat(0x9faeb1,{metalness:.65,roughness:.35}),red=mat(0xb41b36,{roughness:.48}),pale=mat(0xe1e0d5),dark=mat(0x26343e),wood=mat(0xffffff,{map:repeatTex(floorTexture('wood'),2,1),roughness:.7});
@@ -85,7 +120,7 @@ export function buildCirculation(parent){
  mesh(accessRingGeometry(91,108,99,116,ACCESS_BASE+.012,false),mat(0x8f9793,{map:floor.map,roughness:.9}),root);
  mesh(ringGeometry(111.2,128.2,111.45,128.45,ACCESS_BASE+.025),red,root);
  mesh(ringGeometry(116,133,116.5,133.5,ACCESS_BASE+.027),edge,root);
- const soffit=mat(0xd5d8d0,{roughness:.96,emissive:0x5c5c52,emissiveIntensity:.22,side:THREE.DoubleSide});
+ const soffit=mat(0xd5d8d0,{roughness:.96,emissive:0x5c5c52,emissiveIntensity:.12,side:THREE.DoubleSide});
  mesh(accessRingGeometry(86,104,116,132,5.4),soffit,roof).name='Closed double-sided entrance soffit';
  const innerWall=[],wallUV=[],wallAngles=Array.from({length:385},(_,i)=>i/384*TAU);
  for(const x of[visitorPassage.x-visitorPassage.width/2,visitorPassage.x+visitorPassage.width/2])wallAngles.push(Math.acos(Math.sign(x)*Math.abs(x/86)**1.4));wallAngles.sort((a,b)=>a-b);
@@ -172,6 +207,7 @@ export function buildCirculation(parent){
   const cp=perimeterPoint(92,109,frame.t),normal=frame.normal;
   roofBatch.add(5.8,.22,.42,cp.x,4.85,cp.z,metal,frame.yaw);
   roofBatch.add(3.6,.05,.32,cp.x+normal.x*7.8,5.06,cp.z+normal.z*7.8,glow,frame.yaw);
+  ceilingFixtures.push({x:cp.x+normal.x*7.8,z:cp.z+normal.z*7.8,yaw:frame.yaw});
   roofBatch.add(.22,.04,3.2,cp.x+normal.x*3.1,5.0,cp.z+normal.z*3.1,edge,frame.yaw);
   if(i%4===1){atlas.add(root,letter,'BLOCK '+(101+i)+' →',1.7,1.2,cp.x+normal.x*11.6,3.95,cp.z+normal.z*11.6,frame.yaw,{bg:'#354950'});}
  }
@@ -361,6 +397,7 @@ export function buildCirculation(parent){
  batch.flush();roofBatch.flush();atlas.finish(root);compactStaticMeshes(root,[roof]);compactStaticMeshes(roof);
  const setMobileView=buildMobileArcadeBatches([root,roof]);
  root.add(junctionSigns,stairWayfinding);
+ const floorLight=buildConcourseLightSpill(root,ceilingFixtures);
 
  function decorateConcourse(g){
   const b=new Batches(g);
@@ -413,5 +450,5 @@ export function buildCirculation(parent){
   const nearby=position.y<9&&((Math.abs(position.x)/122)**2.8+(Math.abs(position.z)/140)**2.8<1.2);
   for(const light of lamps)light.visible=lightingNight&&nearby&&light.position.distanceTo(position)<32;
  }
- return{root,roof,colliders,decorateConcourse,update,setMobileView,night(on){lightingNight=on;glow.color.set(on?0xffe0ad:0xfff3dd);lamps.forEach(l=>l.intensity=on?68:28);},setRoof(on){roof.visible=on;},stats:{entranceBays:66,accessStairs:8,sharedSignTextures:1}};
+ return{root,roof,colliders,decorateConcourse,update,setMobileView,night(on){lightingNight=on;floorLight.material.opacity=on?.23:.15;glow.color.set(on?0xffe0ad:0xfff3dd);lamps.forEach(l=>l.intensity=on?68:28);},setRoof(on){roof.visible=floorLight.visible=on;},stats:{entranceBays:66,accessStairs:8,sharedSignTextures:1}};
 }

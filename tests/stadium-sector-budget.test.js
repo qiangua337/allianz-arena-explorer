@@ -145,6 +145,25 @@ test('ETFE fragment work stays out of the high roof but keeps every opening in c
   assert.equal((shader.fragmentShader.match(/all\(greaterThan\(vPortalPosition/g)||[]).length,fitoutVolumes.length);
  }
 });
+
+test('the ETFE seam and crown falloff share one material across the facade and roof',()=>{
+ const facade=meshes(stadium.root).filter(mesh=>mesh.name.startsWith('ETFE exterior facade'));
+ assert.ok(facade.length&&upper.length);
+ const material=facade[0].material;
+ assert.ok([...facade,...upper].every(mesh=>mesh.material===material));
+ for(const mesh of [...facade,...upper]){
+  const film=mesh.geometry.getAttribute('arenaFoil');
+  assert.equal(film.count,mesh.geometry.attributes.position.count);
+  assert.ok(film.array.every(value=>Number.isFinite(value)&&value>=0&&value<=1));
+ }
+ const source=THREE.ShaderLib.standard;
+ const shader={vertexShader:source.vertexShader,fragmentShader:source.fragmentShader,uniforms:{}};
+ material.onBeforeCompile(shader);
+ assert.match(shader.vertexShader,/vArenaFoil=arenaFoil/);
+ assert.match(shader.fragmentShader,/vArenaFoil\.x/);
+ assert.match(shader.fragmentShader,/vArenaFoil\.y/);
+ assert.match(shader.fragmentShader,/totalEmissiveRadiance=vec3\(0\.\)/);
+});
 test('near the field, lighting banks keep every fixture but only submit the arcs within the view',()=>{
  const saved=globalThis.innerWidth;globalThis.innerWidth=390;
  const camera=new THREE.PerspectiveCamera(66,390/844,.06,2500);
@@ -211,7 +230,7 @@ test('the real phone follow view submits fewer static-ring triangles without red
  const camera=new THREE.PerspectiveCamera(66,390/844,.1,2500);camera.position.set(0,5.2,8.3);camera.lookAt(0,.92,-3);camera.updateMatrixWorld(true);stadium.update(camera,'walk',false,false,true);scene.updateMatrixWorld(true);
  const frustum=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)),visible=ringMeshes.filter(o=>frustum.intersectsObject(o)),submitted=visible.reduce((n,o)=>n+triangles(o),0);
  assert.ok(submitted<120000,`static rings submit ${submitted} triangles instead of 261366`);assert.ok(visible.length<40,'partitioning has a bounded extra draw cost');
- stadium.night(true);assert.ok(upper.some(o=>o.material.emissiveIntensity>0));assert.equal(new Set(upper.map(o=>o.material)).size,2,'night materials remain shared');
+ stadium.night(true);assert.ok(upper.some(o=>o.material.emissiveIntensity>0));assert.equal(new Set(upper.map(o=>o.material)).size,1,'night materials stay shared across the graduated roof');
  camera.position.set(-82,-1,5);stadium.update(camera,'walk');assert.ok(upper.every(o=>!o.visible),'all roof shell pieces obey enclosed-player hiding');
  camera.position.set(0,8,214);stadium.update(camera,'orbit');assert.ok(upper.every(o=>o.visible),'all roof shell pieces restore outside');
  stadium.roof.visible=false;assert.ok(ringMeshes.filter(o=>upper.includes(o)||meshes(lining).includes(o)||meshes(trusses).includes(o)).every(o=>{for(let p=o;p;p=p.parent)if(p===stadium.roof)return !p.visible;return false;}));stadium.roof.visible=true;stadium.night(false);
