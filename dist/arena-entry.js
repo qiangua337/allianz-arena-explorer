@@ -118,6 +118,13 @@ function prepareArenaStyle(){
  ]).then(loaded=>{if(!loaded)throw Error('场馆样式下载失败或超时');}).finally(()=>clearTimeout(timer));
 }
 
+function retryDirectVisit(message){
+ if(!directVisit||body.dataset.startup==='home'||history.state?.arenaVisitRetried||
+    !message.startsWith('场馆脚本或三维引擎下载'))return false;
+ try{history.replaceState({...history.state,arenaVisitRetried:true},'');}catch{return false;}
+ location.reload();return true;
+}
+
 function enter(mode){
  if(mode)pendingMode=mode;
  if(arena){
@@ -133,7 +140,7 @@ function enter(mode){
  body.dataset.startup='loading';
  actions.hidden=false;
  retryButton.hidden=true;
- status.textContent='正在下载场馆与三维引擎…';
+ status.textContent=history.state?.arenaVisitRetried?'网络较慢，正在重新下载场馆…':'正在下载场馆与三维引擎…';
  preloadArenaModules();
  let sceneDeadline;
  const dependencies=Promise.all([import(arenaModules[0]).catch(cause=>{throw new Error('场馆脚本或三维引擎下载失败',{cause});}),getOnlineLobby(),prepareArenaStyle()]);
@@ -153,6 +160,10 @@ function enter(mode){
    if(applied.quality!==preferences.quality)arena.setQuality(preferences.quality);
    if(applied.night!==night)arena.setEnvironment(night);
    body.dataset.startup='ready';
+   if(history.state?.arenaVisitRetried){
+    const state={...history.state};delete state.arenaVisitRetried;
+    try{history.replaceState(state,'');}catch{}
+   }
    overlay.classList.add('finished');
    delete matchDialog.dataset.sceneShell;
    actions.hidden=true;
@@ -163,9 +174,10 @@ function enter(mode){
   })
   .catch(error=>{
    console.error('Arena loading failed',error);
+   const message=error?.message||'';
+   if(retryDirectVisit(message))return;
    body.dataset.startup='error';
    document.getElementById('load-title').textContent='球场暂未加载';
-   const message=error?.message||'';
    status.textContent=/^(场馆|当前浏览器未能启用)/.test(message)?message+'。可重新加载。':'场景加载失败。可以重新加载，或返回大厅。';
    actions.hidden=false;
    retryButton.hidden=false;
