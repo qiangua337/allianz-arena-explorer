@@ -23,6 +23,11 @@ test('a deep scene link preloads two balanced modules and ordinary entry stays l
  assert.equal(modules.length,2);
  assert.match(bundle,/import\(arenaModules\[0\]\)/);
  assert.match(html,/if\(directVisit\)\{[\s\S]{0,140}preloadArenaModules\(\)/);
+ assert.match(html,/onerror="[^"]*directVisit\)failDirectVisitBootstrap\(\)/);
+ assert.match(html,/directVisit\?setTimeout\(failDirectVisitBootstrap,35000\)/);
+ assert.match(html,/history\.state\?\.arenaVisitRetried/);
+ assert.match(bundle,/retryArenaVisit\(\)/);
+ assert.match(bundle,/clearTimeout\(arenaBootstrapDeadline\)/);
  assert.doesNotMatch(bundle,/WebGLRenderer|assets\/pbr\/|athlete-materials/);
  const runtime=read('arena-runtime.js');
  assert.ok(runtime.includes(modules[1]),'browser preloads the same content-addressed engine the application imports');

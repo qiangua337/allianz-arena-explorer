@@ -3,6 +3,7 @@ import {buildExperienceHub,shouldOpenExperienceHub} from './experience-hub.js';
 import {loadVisitorSettings,saveVisitorSettings} from './visitor-settings.js';
 import {setMatchPanel} from './match-panel.js';
 
+clearTimeout(arenaBootstrapDeadline);
 const initial=new URLSearchParams(location.search);
 let storage;
 try{storage=window.localStorage;}catch{}
@@ -118,13 +119,6 @@ function prepareArenaStyle(){
  ]).then(loaded=>{if(!loaded)throw Error('场馆样式下载失败或超时');}).finally(()=>clearTimeout(timer));
 }
 
-function retryDirectVisit(message){
- if(!directVisit||body.dataset.startup==='home'||history.state?.arenaVisitRetried||
-    !message.startsWith('场馆脚本或三维引擎下载'))return false;
- try{history.replaceState({...history.state,arenaVisitRetried:true},'');}catch{return false;}
- location.reload();return true;
-}
-
 function enter(mode){
  if(mode)pendingMode=mode;
  if(arena){
@@ -175,7 +169,7 @@ function enter(mode){
   .catch(error=>{
    console.error('Arena loading failed',error);
    const message=error?.message||'';
-   if(retryDirectVisit(message))return;
+   if(message.startsWith('场馆脚本或三维引擎下载')&&retryArenaVisit())return;
    body.dataset.startup='error';
    document.getElementById('load-title').textContent='球场暂未加载';
    status.textContent=/^(场馆|当前浏览器未能启用)/.test(message)?message+'。可重新加载。':'场景加载失败。可以重新加载，或返回大厅。';
