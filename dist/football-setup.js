@@ -1,4 +1,4 @@
-import {getSquadEditor,buildRulesPicker,rulesSummary} from './squad-editor.js';
+import {getSquadEditor,buildRulesPicker} from './squad-editor.js';
 import {normalizeSelection,createTeamSheet,footballFormations} from './football-squads.js';
 import {footballTeams,footballTeam,footballLeagues,opponentSquad,difficulties,cameraLabels,loadMatchOptions,saveMatchOptions} from './football-teams.js';
 
@@ -42,7 +42,6 @@ export function buildMatchSetup(storage){
   selectedKit.style.setProperty('--ink',club.kit.ink);
   const players=new Map([...squad.xi,...squad.bench].map(p=>[p.player.number,p.player.name]));
   const formation=footballFormations[lineup.formation].label;
-  $('match-setup-summary').textContent='拜仁 × '+club.name+' · '+difficulties[options.difficulty].label+' · '+cameraLabels[options.camera]+'镜头 · '+rulesSummary(options.rules);
   $('match-setup-lineup').textContent=formation+' 首发 · '+lineup.xi.map(number=>number+' '+players.get(number)).join(' · ');
   $('match-setup-bench').textContent='替补 · '+lineup.bench.map(number=>number+' '+players.get(number)).join(' · ');
   $('match-team-source').href=club.source;

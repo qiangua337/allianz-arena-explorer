@@ -47,7 +47,7 @@ export function buildWalkGuide(scene,geometry,{obstacles={},onChoose,onSelect,on
  const walkButton=$('guide-walk'),teleportButton=$('guide-teleport'),goalName=$('guide-goal-name'),distanceText=$('guide-distance');
  const alternate=$('guide-alternate'),orient=$('guide-orient'),bearing=$('guide-bearing'),collapse=$('guide-collapse');
  const group=new THREE.Group();scene.add(group);const positions=new Float32Array(2048*3),geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));
- const line=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xffd36b,side:THREE.DoubleSide,depthTest:true,depthWrite:false,transparent:true,opacity:.85,toneMapped:false,forceSinglePass:true}));line.frustumCulled=false;line.renderOrder=2;group.add(line);
+ const line=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xffcf73,side:THREE.DoubleSide,depthTest:true,depthWrite:false,transparent:true,opacity:.82,toneMapped:false,forceSinglePass:true}));line.frustumCulled=false;line.renderOrder=2;group.add(line);
  let path=[],goal='arcade',arrived=false,blocked=false,selected=false,collapsed=true,suppressed=false,tourPaused=false,timer=0,planClock=0,anchor=null,eyeHeight=EYE_HEIGHT,lastMode='orbit';
  const lastPosition=v(0,-2.4,214),ribbonSegments=new Map();
  let lastDraw=null,lastYaw=0,lastCheckedPosition=null,lastPlannedPosition=null;
@@ -152,7 +152,7 @@ export function buildWalkGuide(scene,geometry,{obstacles={},onChoose,onSelect,on
    const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz);
    if(b.breakBefore){spacing=0;continue;}
    if(length<.001)continue;
-   const ux=dx/length,uz=dz/length,nx=uz*.055,nz=-ux*.055;
+   const ux=dx/length,uz=dz/length,nx=uz*.043,nz=-ux*.043;
    vertex(a.x+nx,a.y,a.z+nz);vertex(a.x-nx,a.y,a.z-nz);vertex(b.x+nx,b.y,b.z+nz);
    vertex(b.x+nx,b.y,b.z+nz);vertex(a.x-nx,a.y,a.z-nz);vertex(b.x-nx,b.y,b.z-nz);
    spacing+=length;
@@ -160,9 +160,9 @@ export function buildWalkGuide(scene,geometry,{obstacles={},onChoose,onSelect,on
    if(spacing>=3.2&&i>=2&&i+2<points.length){
     const before=points[i-2],after=points[i+2],straight=(after.x-before.x)*ux+(after.z-before.z)*uz;
     if(Math.abs(after.y-b.y)<.015&&Math.abs(before.y-b.y)<.015&&straight>.68){
-     vertex(b.x+uz*.24-ux*.24,b.y,b.z-ux*.24-uz*.24);
-     vertex(b.x-uz*.24-ux*.24,b.y,b.z+ux*.24-uz*.24);
-     vertex(b.x+ux*.34,b.y,b.z+uz*.34);
+     vertex(b.x+uz*.18-ux*.19,b.y,b.z-ux*.18-uz*.19);
+     vertex(b.x-uz*.18-ux*.19,b.y,b.z+ux*.18-uz*.19);
+     vertex(b.x+ux*.28,b.y,b.z+uz*.28);
      spacing=0;
     }
    }

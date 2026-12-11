@@ -1,10 +1,10 @@
 body.game-active {
-  --match-ink: #faf7f0;
-  --match-muted: #c7c5d2;
-  --match-surface: #181923ef;
-  --match-inset: #11121bf5;
-  --match-line: #e2dceb36;
-  --match-red: #a52440;
+  --match-ink: var(--arena-ink);
+  --match-muted: var(--arena-muted);
+  --match-surface: color-mix(in srgb, var(--arena-chrome) 95%, transparent);
+  --match-inset: #10171ff5;
+  --match-line: var(--arena-boundary);
+  --match-red: #ae1e39;
   --match-gold: #f4d18d;
   --match-left: max(18px, calc(env(safe-area-inset-left, 0px) + 8px));
   --match-right: max(18px, calc(env(safe-area-inset-right, 0px) + 8px));
@@ -80,9 +80,9 @@ body:not([data-game-training]:not([data-game-training=""])) #game-ui .game-score
   min-width: 0;
   font: 600 31px/1 var(--sport-font, system-ui);
   font-variant-numeric: tabular-nums;
-  background: #31303e;
+  background: #26313e;
   color: #fff8f2;
-  border-block-end: 2px solid #ee678280;
+  border-block-end: 2px solid #ee678294;
 }
 
 #game-ui .game-score .game-clock {
@@ -1013,6 +1013,54 @@ body.game-active[data-control-context^="penalty"] #game-ui .game-actions {
 body.game-active[data-control-context^="penalty"] #game-ui .game-actions :is(#game-shoot, #game-tackle) {
   grid-area: 1 / 1;
   touch-action: none;
+}
+
+@media (min-width: 365px) and (max-width: 760px) and (orientation: portrait) {
+  body.game-active:not([data-game-training]:not([data-game-training=""])) {
+    --match-menu-button: 48px;
+    --match-menu-gap: 6px;
+  }
+  body.game-active:not([data-game-training]:not([data-game-training=""])) #game-ui .game-score {
+    left: var(--match-left);
+    transform: none;
+    width: min(388px, calc(100% - var(--match-left) - var(--match-right) - var(--match-menu-button) - var(--match-menu-gap)));
+    grid-template-columns: minmax(0, 1fr) 22px 58px 22px minmax(0, 1fr) repeat(3, 44px);
+  }
+  body.game-active:not([data-game-training]:not([data-game-training=""])) #game-ui .game-score .game-team {
+    min-width: 0;
+    gap: 2px;
+    padding-inline: 3px;
+  }
+  body.game-active:not([data-game-training]:not([data-game-training=""])) #game-ui .game-team b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.game-active:not([data-game-training]:not([data-game-training=""])) #game-ui:not([data-more="true"]) .game-tools {
+    top: var(--match-top);
+    display: grid;
+    width: var(--match-menu-button);
+    height: var(--match-score-height);
+    padding: 0;
+  }
+  body.game-active:not([data-game-training]:not([data-game-training=""])) #game-ui:not([data-more="true"]) .game-tools :is(#game-team, #game-camera) {
+    display: none;
+  }
+  body.game-active:not([data-game-training]:not([data-game-training=""])) #game-ui[data-more="true"] .game-tools #game-more {
+    position: absolute;
+    top: calc(-1 * (var(--match-score-height) + 8px));
+    right: -1px;
+    width: var(--match-menu-button);
+    height: var(--match-score-height);
+    border-color: var(--match-line);
+    border-radius: 8px;
+    background: var(--arena-raised);
+  }
+  body.game-active:not([data-game-training]:not([data-game-training=""])) #game-ui:not([data-more="true"]) :is(.game-referee-note, .game-shot-feedback) {
+    top: calc(var(--match-top) + var(--match-score-height) + 8px);
+  }
+  body.game-active:not([data-game-training]:not([data-game-training=""])) #game-ui:not([data-more="true"]):has(> .game-referee-note:not([hidden])) .game-shot-feedback {
+    top: calc(var(--match-top) + var(--match-score-height) + 53px);
+  }
 }
 
 @media (max-width: 760px), (max-height: 500px) and (min-width: 540px) and (orientation: landscape) {

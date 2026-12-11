@@ -52,7 +52,7 @@ export function buildDestinationMenu({onDismiss}={}){
  nav.before(status);
  // Keep the location list ahead of secondary actions in visual and tab order.
  document.getElementById('walking-tour').before(panel.querySelector('.explore-entrypoints'));
- nav.innerHTML=destinations.map((p,i)=>`<button class="location" data-place="${p.id}" aria-current="false"><span class="location-icon" aria-hidden="true">${String(i+1).padStart(2,'0')}</span><span><b>${p.name}</b><small>${p.detail}</small></span><span class="location-floor">${p.floor}</span></button>`).join('');
+ nav.innerHTML=destinations.map(p=>`<button class="location" data-place="${p.id}" aria-current="false"><span><b>${p.name}</b><small>${p.detail}</small></span><span class="location-floor">${p.floor}</span></button>`).join('');
  const buttons=[...nav.querySelectorAll('.location')];
  function filter(){
   let count=0;

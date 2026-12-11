@@ -2,7 +2,17 @@
 @font-face{font-family:'Arena Sans SC';src:url('assets/fonts/arena-sans-sc-500.woff2') format('woff2');font-weight:400 600;font-style:normal;font-display:swap}
 @font-face{font-family:'Arena Sans SC';src:url('assets/fonts/arena-sans-sc-800.woff2') format('woff2');font-weight:650 900;font-style:normal;font-display:swap}
 @font-face{font-family:'Arena Condensed';src:url('assets/fonts/arena-condensed-600.woff2') format('woff2');font-weight:400 900;font-style:normal;font-display:swap}
-:root{--ui-font:'Arena Sans SC','PingFang SC','Microsoft YaHei',sans-serif;--sport-font:'Arena Condensed',Impact,sans-serif}
+:root{
+ --ui-font:'Arena Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+ --sport-font:'Arena Condensed',Impact,sans-serif;
+ --arena-ink:#f8f4ef;
+ --arena-muted:#b9c3ce;
+ --arena-chrome:#151b23;
+ --arena-raised:#222c37;
+ --arena-boundary:#72829356;
+ --arena-accent:#ff9caa;
+ --arena-action:#c51f3c;
+}
 html,body{font-family:var(--ui-font);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 button,input,select,textarea{font-family:var(--ui-font)}
 .brand b,.place-caption h1{font-family:var(--ui-font)}

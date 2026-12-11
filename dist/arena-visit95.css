@@ -20,15 +20,19 @@
 .load-track { width: min(245px, 64vw); height: 3px; background: #ffffff21 }
 .load-track span { background: #e03a59 }
 
-body:not(.game-active) :is(#explore, #walk-guide, #walk-prompt, #tour-overview) {
-  --panel: #1c1a20f7;
-  --subtle: #2d2932;
-  --rule: #f4edef25;
-  --ink: #f6f3ef;
-  --muted: #c3b9c4;
-  --accent: #f8a8b7;
+body:not(.game-active) :is(.topbar, .view-controls, .environment, .nav-trigger, .match-launch, #explore, #walk-guide, #walk-prompt, #tour-overview) {
+  --panel: color-mix(in srgb, var(--arena-chrome) 95%, transparent);
+  --subtle: var(--arena-raised);
+  --rule: var(--arena-boundary);
+  --ink: var(--arena-ink);
+  --muted: var(--arena-muted);
+  --accent: var(--arena-accent);
   backdrop-filter: none;
 }
+body:not(.game-active) .view-controls button.active {
+  box-shadow: inset 0 -2px var(--arena-accent);
+}
+body:not(.game-active) :is(.nav-trigger, .match-launch) { font-size: 12px }
 #nav-trigger { min-height: 42px; padding-inline: 11px }
 #explore {
   width: min(300px, calc(100vw - 26px));
@@ -47,7 +51,7 @@ body:not(.game-active) :is(#explore, #walk-guide, #walk-prompt, #tour-overview) 
   top: -6px;
   min-height: 46px;
   padding: 0 0 3px 3px;
-  background: #1c1a20;
+  background: var(--arena-chrome);
   border-color: var(--rule);
 }
 #explore .section-heading h2 { margin: 0; color: var(--ink); font-size: 16px; line-height: 1.35 }
@@ -82,10 +86,9 @@ body:not(.game-active) :is(#explore, #walk-guide, #walk-prompt, #tour-overview) 
   border-radius: 5px;
   box-shadow: none;
 }
-#explore #locations .location.active { background: #bd32552c; box-shadow: inset 2px 0 var(--accent) }
-#explore #locations .location b { color: var(--ink); font-size: 13px; font-weight: 800 }
-#explore #locations .location small { color: var(--muted); font-size: 10px; line-height: 1.4; margin-top: 2px }
-#explore .location-icon { width: 23px; height: 24px; color: var(--muted) }
+#explore #locations .location.active { background: #c51f3c28; box-shadow: inset 2px 0 var(--accent) }
+#explore #locations .location b { color: var(--ink); font-size: 14px; font-weight: 800 }
+#explore #locations .location small { color: var(--muted); font-size: 11px; line-height: 1.4; margin-top: 2px }
 #explore .location-floor { color: var(--muted) }
 #explore .loc-no { display: none }
 #explore :is(.tour-button, .reference-button) { min-height: 40px; padding: 6px 3px; border-color: var(--rule); color: var(--ink); font-size: 12px }
@@ -111,8 +114,8 @@ body:not(.game-active) :is(#explore, #walk-guide, #walk-prompt, #tour-overview) 
 #guide-bearing:not(:disabled) .guide-arrow { text-decoration: none; border-radius: 4px; background: var(--subtle) }
 #guide-bearing:disabled { cursor: default; opacity: 1 }
 #guide-bearing:focus-visible { outline-color: var(--accent); outline-offset: 1px }
-#guide-title { font-size: 12px; color: var(--ink) }
-#guide-distance { font-size: 10px }
+#guide-title { font-size: 13px; color: var(--ink) }
+#guide-distance { font-size: 11px; color: var(--muted) }
 #guide-walk, #walk-prompt #start-walk { background: #b62641; color: #fff }
 #guide-teleport { color: var(--ink) }
 #guide-collapse { border-radius: 4px }
@@ -387,4 +390,55 @@ body:has(.environment.expanded) #tour-overview { display: none }
   body[data-mode="walk"]:not(.game-active) :is(.topbar, .view-controls, .environment, .nav-trigger, .match-launch, #tour-overview) {
     transition: none;
   }
+}
+
+@media (max-width: 760px) and (orientation: portrait) {
+  body:not(.game-active) {
+    --visit-tools-top: calc(max(10px, env(safe-area-inset-top)) + 44px);
+  }
+  body:not(.game-active) :is(.nav-trigger, .match-launch, .environment, #tour-overview) {
+    top: var(--visit-tools-top);
+  }
+  body:not(.game-active) .nav-trigger {
+    left: var(--visit-left);
+    min-height: 44px;
+    width: 87px;
+    gap: 5px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  body:not(.game-active) .match-launch {
+    left: calc(var(--visit-left) + 92px);
+    min-height: 44px;
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  body:not(.game-active) .environment {
+    right: var(--visit-right);
+  }
+  body:not(.game-active) .environment:not(.expanded) {
+    width: 48px;
+    display: block;
+    padding: 0;
+  }
+  body:not(.game-active) .environment:not(.expanded) .day-night { display: none }
+  body:not(.game-active) .environment:not(.expanded) #environment-more {
+    width: 100%;
+    min-height: 44px;
+    padding: 4px;
+    border: 0;
+    color: var(--ink);
+    font-size: 12px;
+  }
+  body:not(.game-active) .environment.expanded { width: min(262px, calc(100vw - 24px)); z-index: 10 }
+  body:not(.game-active) .environment.expanded .day-night button { min-height: 42px }
+  body:not(.game-active) #tour-overview {
+    right: calc(var(--visit-right) + 54px);
+    max-width: max(48px, calc(100vw - var(--visit-left) - var(--visit-right) - 236px));
+    gap: 5px;
+    padding-inline: 6px;
+  }
+  #tour-overview-next { display: none }
+  #guide-title { font-size: 12px }
+  #guide-distance { font-size: 10px }
 }

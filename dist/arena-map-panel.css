@@ -4,10 +4,10 @@
   overflow: auto;
   overscroll-behavior: contain;
   padding: 12px;
-  color: #f5f0e9;
-  background: #18232b;
+  color: var(--arena-ink);
+  background: var(--arena-chrome);
   backdrop-filter: none;
-  border: 1px solid #ffffff2a;
+  border: 1px solid var(--arena-boundary);
   border-radius: 9px;
   pointer-events: auto;
 }
@@ -29,8 +29,8 @@
 #arena-map-panel .map-layer-row { margin-block: 6px 8px; font-size: 12px }
 #map-floor, #map-close, #map-places button {
   color: #f5f0e9;
-  background: #23323c;
-  border: 1px solid #eaf6fc29;
+  background: var(--arena-raised);
+  border: 1px solid var(--arena-boundary);
   border-radius: 5px;
 }
 #map-floor { min-height: 38px; max-width: 78%; padding: 5px 8px; color-scheme: dark; font-size: 12px }

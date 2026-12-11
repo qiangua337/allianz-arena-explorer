@@ -1,13 +1,13 @@
 /* Match setup and friend rooms. */
 #match-dialog {
-  --panel: #1b1b1e;
-  --subtle: #252529;
-  --rule: #48464b;
-  --ink: #f5f0e8;
-  --muted: #c1bcb7;
-  --accent: #f08e9e;
-  --match-action: #b62641;
-  --match-selection: #37282e;
+  --panel: var(--arena-chrome);
+  --subtle: var(--arena-raised);
+  --rule: var(--arena-boundary);
+  --ink: var(--arena-ink);
+  --muted: var(--arena-muted);
+  --accent: var(--arena-accent);
+  --match-action: var(--arena-action);
+  --match-selection: #422733;
   --match-gap: 14px;
   width: min(760px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
@@ -24,7 +24,7 @@
 }
 
 #match-dialog::backdrop {
-  background: #09090bd4;
+  background: #0a1019d4;
   backdrop-filter: none;
 }
 
@@ -84,7 +84,7 @@
 #match-dialog .match-page-tabs button[aria-selected=true] {
   color: var(--ink);
   background: var(--subtle);
-  box-shadow: inset 0 -2px var(--accent);
+  box-shadow: inset 0 -2px var(--accent), inset 0 0 0 1px var(--rule);
 }
 
 #match-dialog button:focus-visible,
@@ -329,15 +329,6 @@
   color: var(--accent);
 }
 
-#match-dialog .setup-summary {
-  margin: 13px 0 0;
-  padding: 10px 0 0;
-  border-top: 1px solid var(--rule);
-  color: var(--ink);
-  font-weight: 650;
-  line-height: 1.55;
-}
-
 #match-dialog .setup-lineup {
   margin: 0;
   color: var(--muted);
@@ -351,11 +342,21 @@
 }
 
 #match-dialog .setup-lineup p,
-#match-dialog .match-rules-section > p,
+#match-dialog .match-substitution-rules p,
 #match-dialog .match-play-note {
   margin: 8px 0 0;
   color: var(--muted);
   line-height: 1.55;
+}
+#match-dialog .match-substitution-rules {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+#match-dialog .match-substitution-rules summary {
+  min-height: 44px;
+  padding-block: 12px;
+  cursor: pointer;
 }
 
 #match-dialog .match-start,
@@ -738,7 +739,7 @@
     min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
-    padding: 3px;
+    padding: 3px 3px 9px;
     scroll-padding-block: 4px;
   }
   #match-dialog[data-panel=play] #match-play { margin: 8px 3px 0; width: auto; }

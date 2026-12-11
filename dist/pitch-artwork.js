@@ -7,7 +7,7 @@ export function drawPitchArtwork(c,w,h){
  c.fillStyle='#3f7044';c.fillRect(0,0,w,h);
  for(let i=0;i<20;i++){
   const y=pz(-52.5+i*5.25),height=h*5.25/111,g=c.createLinearGradient(0,y,0,y+height);
-  g.addColorStop(0,i%2?'#507e46':'#3c6e3f');g.addColorStop(.46,i%2?'#55854b':'#437744');g.addColorStop(1,i%2?'#507f48':'#3d7041');c.fillStyle=g;c.fillRect(0,y,w,height+.5);
+  g.addColorStop(0,i%2?'#497749':'#406f43');g.addColorStop(.46,i%2?'#4f7e4a':'#467747');g.addColorStop(1,i%2?'#4b7848':'#427145');c.fillStyle=g;c.fillRect(0,y,w,height+.5);
  }
  // The turning strip around the pitch is mown along its edges. Keep it
  // inside the existing turf texture so its junction with the touchline is
