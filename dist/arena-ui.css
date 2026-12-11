@@ -1115,6 +1115,19 @@ body:has(.environment.expanded) #tour-overview { display: none }
   .loading { transition: none }
   .load-track span { animation: none }
 }
+@media (pointer: coarse) and (max-width: 760px) {
+  body[data-mode="walk"]:not(.game-active) :is(.topbar, .view-controls, .environment, .nav-trigger, .match-launch, #tour-overview) {
+    transition: opacity .14s ease-out;
+  }
+  body[data-mode="walk"].looking:not(.game-active) :is(.topbar, .view-controls, .environment, .nav-trigger, .match-launch, #tour-overview) {
+    opacity: .22;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-mode="walk"]:not(.game-active) :is(.topbar, .view-controls, .environment, .nav-trigger, .match-launch, #tour-overview) {
+    transition: none;
+  }
+}
 
 /* arena-map-panel.css */
 #arena-map-panel {

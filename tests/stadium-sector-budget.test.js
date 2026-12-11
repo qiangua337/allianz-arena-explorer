@@ -14,6 +14,7 @@ const {accessStairs,ACCESS_BASE,ACCESS_TOP}=await import('../dist/access-layout.
 const {fitoutVolumes}=await import('../dist/room-volumes.js');
 const {buildWalkBuilding}=await import('../dist/walk-building.js');
 const {upperAislePoint,upperAisleEntry,upperThresholdFoot,upperTierThreshold,upperAisleTreadHeight}=await import('../dist/building-layout.js');
+const {distantSeatRuns}=await import('../dist/distant-seat-rows.js');
 const scene=new THREE.Scene(),stadium=buildStadium(scene),triangles=o=>(o.geometry.index?.count??o.geometry.attributes.position.count)/3;
 function meshes(root){const result=[];root.traverse(o=>{if(o.isMesh)result.push(o);});return result;}
 const upper=meshes(stadium.roof).filter(o=>o.name.startsWith('ETFE upper roof section'));
@@ -27,6 +28,35 @@ test('the divided static rings keep their triangles and shared depth material',(
  assert.ok(upper.every(o=>o.castShadow&&o.customDepthMaterial===upper[0].customDepthMaterial));assert.ok(meshes(lining).every(o=>o.castShadow&&o.receiveShadow));
  const plainSeats=stadium.bowl.children.filter(o=>o.isInstancedMesh&&o.instanceColor&&o.count>384);assert.equal(plainSeats.length,24,'the existing seat sectors are untouched');
  assert.equal(stadium.matchBall.isMesh,true);assert.ok(stadium.matchBall.geometry.attributes.position.count>1000,'dynamic ball is not spatially divided');
+});
+
+test('distant rows preserve all seats and stop at aisles, paint changes and sector boundaries',()=>{
+ const rows=stadium.bowl.getObjectByName('Distant seating row surfaces');
+ assert.equal(rows.children.reduce((total,mesh)=>total+mesh.userData.seatCount,0),stadium.seatCount);
+ assert.ok(rows.children.reduce((total,mesh)=>total+triangles(mesh),0)<stadium.seatCount*.6);
+ const seats=[0,.5,1,2,2.5,3].map((x,i)=>({x,y:8,z:0,color:i>=4?1:0,sector:i===5?1:0}));
+ assert.deepEqual(distantSeatRuns(seats).map(run=>[run.first.x,run.last.x,run.count]),[[0,1,3],[2,2,1],[2.5,2.5,1],[3,3,1]]);
+});
+
+test('the mobile upper exit replaces far draws while keeping nearby seats and restoring full views',()=>{
+ const saved=globalThis.innerWidth;globalThis.innerWidth=390;
+ const camera=new THREE.PerspectiveCamera(66,390/844,.06,4500);
+ camera.position.set(102.82,41.7,-36.5);camera.lookAt(0,0,-12);camera.updateMatrixWorld();
+ const rows=stadium.bowl.getObjectByName('Distant seating row surfaces').children;
+ const originals=stadium.bowl.children.filter(o=>o.isInstancedMesh&&o.instanceColor&&o.count>384);
+ try{
+  stadium.update(camera,'walk');
+  const shown=rows.map((mesh,index)=>({mesh,original:originals[index]})).filter(({mesh})=>mesh.visible);
+  assert.ok(shown.length>3);
+  for(const {original} of shown){assert.equal(original.layers.test(camera.layers),false);assert.ok(original.boundingBox.distanceToPoint(camera.position)>8);}
+  assert.ok(originals.some(mesh=>mesh.boundingBox.distanceToPoint(camera.position)<8&&mesh.layers.test(camera.layers)));
+  const former=shown.reduce((total,{original})=>total+original.count*triangles(original),0);
+  const current=shown.reduce((total,{mesh})=>total+triangles(mesh),0);
+  assert.ok(current<former*.38,'most far-seat triangles are omitted at the reveal');
+  stadium.update(camera,'orbit',true);
+  assert.ok(rows.every(row=>!row.visible));
+  assert.ok(originals.every(mesh=>mesh.layers.test(camera.layers)));
+ }finally{if(saved===undefined)delete globalThis.innerWidth;else globalThis.innerWidth=saved;}
 });
 
 test('the upper mobile aisle keeps visible hardware with the same number of draws',()=>{

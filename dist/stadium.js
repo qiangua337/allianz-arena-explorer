@@ -25,6 +25,7 @@ import {seatHasSupporter} from './crowd-layout.js';
 import {buildArenaSeatMosaic} from './seat-mosaic.js';
 import {partitionBowlHardware} from './stadium-hardware.js';
 import {distantRoofCushions} from './roof-cushions.js';
+import {buildDistantSeatRows} from './distant-seat-rows.js';
 
 function buildRoofFloodlightBanks(parent,locations,faceColor){
  const root=new THREE.Group();root.name='Roof floodlights with recessed reflectors';parent.add(root);
@@ -241,12 +242,14 @@ export function buildStadium(scene){
  const decks=partitionStaticMesh(steps);compactGroup(aisleRails);for(const part of [...aisleRails.children])if(part.isMesh)partitionStaticMesh(part);
  const seatGeom=seatShellGeometry(2),compactSeat=foldedSeatGeometry();
  const farSeat=new THREE.PlaneGeometry(.435,.77).rotateX(-.35).translate(0,.43,.12),coarseSeat=mergeGeometry([new THREE.PlaneGeometry(.435,.4).rotateX(-Math.PI/2).translate(0,.23,0),new THREE.PlaneGeometry(.435,.49).translate(0,.49,.17)]),seatMat=mat(0xffffff,{roughness:.53,metalness:.04,side:THREE.DoubleSide});const dummy=new THREE.Object3D(),seatInstances=[];
+ const distantRows=buildDistantSeatRows(bowl,seats);
  const emptyBySector=Array.from({length:24},()=>[]),filledBySector=Array.from({length:24},()=>[]);
  seats.forEach((seat,index)=>(seatHasSupporter(index)?filledBySector:emptyBySector)[seat.sector].push(seat));
  for(let sector=0;sector<24;sector++){
   const empty=emptyBySector[sector],list=empty.concat(filledBySector[sector]),inst=new THREE.InstancedMesh(seatGeom,seatMat,list.length);
   list.forEach((s,i)=>{dummy.position.set(s.x,s.y,s.z);dummy.rotation.set(0,s.yaw,0);dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);inst.setColorAt(i,new THREE.Color(s.color));});
-  inst.computeBoundingSphere();inst.receiveShadow=true;bowl.add(inst);seatInstances.push({inst,emptyCount:empty.length,totalCount:list.length});
+  inst.computeBoundingSphere();inst.receiveShadow=true;bowl.add(inst);
+  seatInstances.push({inst,row:distantRows[sector],baked:false,emptyCount:empty.length,totalCount:list.length});
  }
  const nearSeats=buildNearSeatDetails(bowl,seats,seatMat);
  // Roof compression ring, radial cantilever trusses and suspended floodlights.
@@ -289,14 +292,16 @@ export function buildStadium(scene){
  const shellBounds=shellMeshes.map(shell=>shell.geometry.boundingBox.clone().applyMatrix4(shell.matrixWorld).expandByScalar(.18));
  const suspendBowl=suspendMatrixTraversal(bowl),suspendRoof=suspendMatrixTraversal(roof);
  const seatOrigin=v();let seatState=-1,seatRangeSquared=0,stairwellHidden=false,groundsBehindUpperBowl=false;
- function updateSeatSectors(position,high,low,playing,filled,compact,revealing){
+ function updateSeatSectors(position,high,low,playing,filled,compact,revealing,mobileWalking){
   const tunnel=position.x>-70&&position.x<-41&&Math.abs(position.z)<3.5&&position.y<3.5;
   const {curved,coarse}=seatingDetailLimits(high,low||revealing,playing,tunnel);
-  const nextState=(high?1:0)|(filled?2:0)|(compact?4:0)|(!curved?8:0);
+  const allowRows=mobileWalking&&!high&&!playing&&!filled;
+  const nextState=(high?1:0)|(filled?2:0)|(compact?4:0)|(!curved?8:0)|(allowRows?16:0);
   if(seatState===nextState&&seatOrigin.distanceToSquared(position)<seatRangeSquared)return;
   seatState=nextState;seatOrigin.copy(position);
   let range=Infinity;
-  for(const {inst,emptyCount,totalCount} of seatInstances){
+  for(const sector of seatInstances){
+   const {inst,emptyCount,totalCount}=sector;
    const count=filled&&!high?emptyCount:totalCount;
    if(inst.count!==count)inst.count=count;
    const distance=curved?position.distanceTo(inst.boundingSphere.center):0;
@@ -305,8 +310,17 @@ export function buildStadium(scene){
    if(curved)range=Math.min(range,Math.abs(distance-coarse),Math.abs(distance-curved));
    const geometry=!curved||distance>coarse?farSeat:distance>curved?coarseSeat:compact?compactSeat:seatGeom;
    if(inst.geometry!==geometry)inst.geometry=geometry;
+   // Preserve individual moulded chairs and their near replacement shader
+   // anywhere the visitor can approach this sector, including around turns.
+   const nearDistance=allowRows?inst.boundingBox.distanceToPoint(position):0;
+   if(allowRows&&geometry===farSeat)range=Math.min(range,Math.abs(nearDistance-8));
+   const bake=allowRows&&geometry===farSeat&&nearDistance>8;
+   if(bake!==sector.baked){sector.baked=bake;if(bake)inst.layers.disable(0);else inst.layers.enable(0);}
   }
   seatRangeSquared=Math.max(0,range-.000001)**2;
+ }
+ function syncDistantRows(){
+  for(const {row,inst,baked} of seatInstances){const visible=baked&&inst.visible;if(row.visible!==visible)row.visible=visible;}
  }
  return {root,roof,circulation,bowl,matchBall,updateMatchEffects:feedback.update,resetMatchEffects:feedback.reset,get detailSeatCount(){return nearSeats.count;},get stairwellHidden(){return stairwellHidden;},get groundsBehindUpperBowl(){return groundsBehindUpperBowl;},setMatchday:screens.setMatchday,setMatchScore:screens.setMatchScore,seatCount:seats.length,seatPositions:seats,panelCount,tiers,
  update(camera,mode='orbit',high=false,low=false,playing=false,filled=false){
@@ -329,6 +343,7 @@ export function buildStadium(scene){
   if(!playing&&circulation.root.visible!==showArcade)circulation.root.visible=showArcade;
   suspendBowl(!showBowl);suspendRoof(stairwellHidden);
   cullStaticBatches(stadiumWalking&&!stairwellHidden,view);
+  if(stadiumWalking&&!stairwellHidden&&view.changed)syncDistantRows();
   const cullHardware=stadiumWalking&&!stairwellHidden;
   const upperHardware=cullHardware&&position.y>upperThresholdLanding.y+.4&&position.y<upperTierThreshold.top+3.05;
   hardware.update(cullHardware,upperHardware,view);
@@ -366,7 +381,8 @@ export function buildStadium(scene){
   // Near moulded seats and the walkable treads still use the ordinary meshes.
   // Keep detailed chairs at the landing but use the distant seat silhouette
   // through the narrow opening and until the visitor clears the stair apron.
-  updateSeatSectors(position,high,low,playing,filled,compactWalk,groundsBehindUpperBowl||visitorReveal);
+  updateSeatSectors(position,high,low,playing,filled,compactWalk,groundsBehindUpperBowl||visitorReveal,stadiumWalking);
+  syncDistantRows();
  },night(n){bowlLighting.night(n);circulation.night(n);shellMaterials[0].color.set(n?0xe52a49:0xe5e8e4);shellMaterials[0].emissive.set(n?0xd7082c:0x000000);shellMaterials[0].emissiveIntensity=n?.72:0;shellMaterials[0].roughness=n?.78:.72;shellMaterials[1].color.set(n?0xcfc0c4:0xf4f4ed);shellMaterials[1].emissive.set(n?0x9d1736:0x000000);shellMaterials[1].emissiveIntensity=n?.22:0;floodlightFaces.set(n?0xf7fbff:0xb9c6cb);logo.material.map=logoBack.material.map=n?logoNightMap:logoDayMap;}};
 }
 
