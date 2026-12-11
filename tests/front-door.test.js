@@ -13,15 +13,25 @@ test('the combined arena stylesheet preserves source order and is current',()=>{
  assert.equal(result.status,0,result.stderr);
 });
 
-test('the browser has one startup module and defers the 3D engine until entry',()=>{
+test('a deep scene link preloads two balanced modules and ordinary entry stays lightweight',()=>{
  const html=read('index.html'),bundle=read('arena-bootstrap.js');
  assert.match(html,/<script type="module" src="arena-bootstrap\.js\?v=\d+"/);
  assert.equal(html.match(/rel="modulepreload" href="\.\/arena-bootstrap\.js\?(v=\d+)"/)?.[1],html.match(/src="arena-bootstrap\.js\?(v=\d+)"/)?.[1]);
- assert.match(bundle,/import\(["']\.\/arena-runtime\.js\?v=\d+["']\)/);
+ const modules=JSON.parse(html.match(/^  const arenaModules=(\[.*\]);$/m)[1]);
+ assert.match(modules[0],/^\.\/arena-runtime\.js\?v=\d+$/);
+ assert.match(modules[1],/^\.\/arena-core-[A-Z\d]+\.js$/);
+ assert.equal(modules.length,2);
+ assert.match(bundle,/import\(arenaModules\[0\]\)/);
+ assert.match(html,/if\(directVisit\)\{[\s\S]{0,140}preloadArenaModules\(\)/);
  assert.doesNotMatch(bundle,/WebGLRenderer|assets\/pbr\/|athlete-materials/);
  const runtime=read('arena-runtime.js');
- assert.match(runtime,/WebGLRenderer/);
+ assert.ok(runtime.includes(modules[1]),'browser preloads the same content-addressed engine the application imports');
  assert.doesNotMatch(runtime,/from\s*["']three["']/);
- assert.ok(gzipSync(runtime).length<550000,'the deferred bundle stays within its compressed transfer budget');
+ const engine=read(modules[1].slice(2));
+ assert.match(engine,/WebGLRenderer/);
+ const compressed=[gzipSync(runtime).length,gzipSync(engine).length];
+ assert.ok(Math.max(...compressed)<350000,'a cold visit no longer relies on one large script transfer');
+ assert.ok(compressed.reduce((sum,bytes)=>sum+bytes,0)<550000,'splitting does not exhaust the combined transfer budget');
+ assert.match(read('_headers'),/\/arena-core-\*\s+! Cache-Control\s+Cache-Control: public, max-age=31536000, immutable/);
  assert.match(html,/if\(arenaInvite\)\{[\s\S]{0,140}arenaCSS\.media='print'/);
 });

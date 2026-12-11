@@ -8,3 +8,7 @@
 
 /assets/crowd/*
   Cache-Control: public, max-age=604800, immutable
+
+/arena-core-*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

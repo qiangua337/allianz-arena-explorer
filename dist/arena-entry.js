@@ -19,7 +19,6 @@ const matchDialog=document.getElementById('match-dialog');
 const onlineStatus=document.getElementById('online-scene-status');
 const onlineRetry=document.getElementById('online-scene-retry');
 const inviteStartup=document.getElementById('invite-startup');
-const arenaRuntimeURL='./arena-runtime.js?v=12008';
 // Reload a partially constructed WebGL scene in a fresh document, returning
 // to the chosen activity. The retry belongs only to this history entry.
 const retry=history.state?.arenaRetry;
@@ -74,12 +73,7 @@ function prepareOnline(session){
 }
 
 function warmOnlineScene(){
- if(arena||loading||document.getElementById('arena-runtime-preload'))return;
- const link=document.createElement('link');
- link.id='arena-runtime-preload';
- link.rel='modulepreload';
- link.href=arenaRuntimeURL;
- document.head.append(link);
+ if(!arena&&!loading)preloadArenaModules();
 }
 
 function getOnlineLobby(){
@@ -121,7 +115,7 @@ function prepareArenaStyle(){
  return Promise.race([
   window.arenaStylesReady,
   new Promise(resolve=>{timer=setTimeout(()=>resolve(false),22000);})
- ]).then(loaded=>{if(!loaded)throw Error('球场样式暂未加载');}).finally(()=>clearTimeout(timer));
+ ]).then(loaded=>{if(!loaded)throw Error('场馆样式下载失败或超时');}).finally(()=>clearTimeout(timer));
 }
 
 function enter(mode){
@@ -139,10 +133,12 @@ function enter(mode){
  body.dataset.startup='loading';
  actions.hidden=false;
  retryButton.hidden=true;
+ status.textContent='正在下载场馆与三维引擎…';
+ preloadArenaModules();
  let sceneDeadline;
- const dependencies=Promise.all([import('./arena-runtime.js?v=12008'),getOnlineLobby(),prepareArenaStyle()]);
+ const dependencies=Promise.all([import(arenaModules[0]).catch(cause=>{throw new Error('场馆脚本或三维引擎下载失败',{cause});}),getOnlineLobby(),prepareArenaStyle()]);
  loading=Promise.race([dependencies,new Promise((_,reject)=>{
-  sceneDeadline=setTimeout(()=>reject(Error('球场下载超时')),35000);
+  sceneDeadline=setTimeout(()=>reject(Error('场馆脚本或三维引擎下载超过 35 秒')),35000);
  })]).finally(()=>clearTimeout(sceneDeadline))
   .then(([{startArena},sharedLobby])=>{
    const onlineStart=!!pendingOnline;
@@ -169,10 +165,11 @@ function enter(mode){
    console.error('Arena loading failed',error);
    body.dataset.startup='error';
    document.getElementById('load-title').textContent='球场暂未加载';
-   status.textContent=error?.message?.startsWith('当前浏览器未能启用')?error.message:'场景加载失败。可以重新加载，或返回大厅。';
+   const message=error?.message||'';
+   status.textContent=/^(场馆|当前浏览器未能启用)/.test(message)?message+'。可重新加载。':'场景加载失败。可以重新加载，或返回大厅。';
    actions.hidden=false;
    retryButton.hidden=false;
-   if(pendingOnline)showOnlineScene(error?.message==='球场下载超时'?'球场下载超时，房间仍在，可以重新加载后返回。':'球场暂未加载。房间仍可使用，可以重新加载后返回。',true);
+   if(pendingOnline)showOnlineScene('球场暂未加载。房间仍可使用，可以重新加载后返回。',true);
   });
 }
 
