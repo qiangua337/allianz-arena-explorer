@@ -244,6 +244,21 @@ export function buildCirculation(parent){
  colliders.push(orientedCollider(0,104.3,12,.16,ACCESS_BASE+1.1,ACCESS_BASE+4));
  addCrest(root,1.10,0,ACCESS_BASE+3.26,104.421);
  atlas.add(root,'ALLIANZ ARENA','GÄSTESERVICE · 游客接待',4.78,1.10,0,ACCESS_BASE+2.12,104.42,0,{bg:'#293943',accent:'#293943'});
+ const arrivalDirectory=new THREE.Group();arrivalDirectory.name='South entrance destination directory';root.add(arrivalDirectory);
+ const lobbyDirectory=new SignAtlas(4,2);
+ lobbyDirectory.add(arrivalDirectory,'SÜD','SOUTH ENTRANCE',2.05,.96,-3.95,ACCESS_BASE+2.45,104.43,0,{bg:'#a71936',accent:'#d8bb85'});
+ lobbyDirectory.add(arrivalDirectory,'参观从这里开始','ARENA TOUR · INFORMATION',2.56,.56,3.94,ACCESS_BASE+2.48,104.43,0,{bg:'#293943',accent:'#ba2946'});
+ // The west path to T3 branches outside the reception hall. Keep the sign
+ // alongside the walking area and point both faces toward the same path.
+ const guideX=-6.35,guideZ=123.5,guideY=ACCESS_BASE;
+ finishedBox(arrivalDirectory,2.85,.16,.57,guideX,guideY+.08,guideZ,edge,.035);
+ finishedBox(arrivalDirectory,2.70,1.72,.18,guideX,guideY+.99,guideZ,dark,.035);
+ lobbyDirectory.add(arrivalDirectory,'← T3 公共楼梯','荣誉展厅 · 西侧外环',2.59,.94,guideX,guideY+1.35,guideZ+.098,0,{bg:'#354e57',accent:'#d4b17b'});
+ lobbyDirectory.add(arrivalDirectory,'T3 公共楼梯 →','荣誉展厅 · 西侧外环',2.59,.94,guideX,guideY+1.35,guideZ-.098,Math.PI,{bg:'#354e57',accent:'#d4b17b'});
+ lobbyDirectory.add(arrivalDirectory,'接待大厅 ↑','WELCOME ZONE SOUTH',2.59,.44,guideX,guideY+.59,guideZ+.1,0,{bg:'#8e2335',accent:'#c9314c'});
+ lobbyDirectory.add(arrivalDirectory,'南侧正门 ↑','SÜDAUSGANG',2.59,.44,guideX,guideY+.59,guideZ-.1,Math.PI,{bg:'#366b58',accent:'#70ad8e'});
+ lobbyDirectory.finish(arrivalDirectory);
+ colliders.push(orientedCollider(guideX,guideZ,2.85,.57,guideY,guideY+1.85));
  atlas.add(root,'接待大厅','导览与咨询 · INFORMATION',5,1.8,0,ACCESS_BASE+.035,112,0,{bg:'#626361',tilt:-Math.PI/2});
  for(const x of[-8,8]){
 
@@ -282,7 +297,7 @@ export function buildCirculation(parent){
  ]);
  junctionBoard(visitorPassage.x+4,113,-Math.PI/2,[
   ['← 草坪参观','VISITOR PASSAGE',fieldColor],
-  ['公共楼梯 ↑','沿环廊前行',stairsColor]
+  ['公共楼梯 ↑','沿环廊前往上层看台',stairsColor]
  ],[
   ['草坪参观 →','VISITOR PASSAGE',fieldColor],
   ['接待大厅 ↑','SOUTH LOBBY',lobbyColor]

@@ -6,7 +6,7 @@ import {openMuseumCatalog,openMuseumClubExhibit,openMuseumExhibit} from './museu
 import {THREE,v,mat,mesh,box,sign,Batches,compactGroup} from './kit.js';
 import {buildShopDisplay} from './shop-display.js';
 import {doorCollider,updateAutomaticDoor} from './automatic-door.js';
-import {coreLevels,inCoreShaft,onUpperGalleryFloor,roomSpecs} from './building-layout.js';
+import {inEnclosedStairAccess,roomSpecs} from './building-layout.js';
 import {EYE_HEIGHT} from './navigation.js';
 import {tacticalBoardTarget,tacticalFormations} from './tactical-layout.js';
 import {inVisitorPassage} from './tour-route.js';
@@ -28,7 +28,7 @@ export function buildInteractions(scene,interiors,{toast,navigate,showInfo,setEy
  }
  tracks.flush();
  function item(id,p,label,act,radius=2.8,target={}){const entry={id,p:v(...p),label,act,reach:radius,focusBoxes:[focusBox(...p,1,1.15,1)],...target};items.push(entry);return entry;}
- item('welcome',[4,-1.2,110],'咨询下一站路线',()=>showInfo('从大厅继续参观','沿入口层环廊到东侧室内楼梯，上楼可到公共大厅、商店、展厅、包厢和三层看台。球员区域可由草坪西侧红色通道步行进入。',['concourse','store','museum','lounge','stands','pitch']));
+ item('welcome',[4,-1.2,110],'查阅南门参观路线',()=>showInfo('南门参观路线','去草坪，从大厅右侧进入红色参观通道。去荣誉展厅，可沿西侧外环走 T3 楼梯。去上层看台，经东侧室内楼梯和上层连廊进入。选择目的地后，地线会指引你步行。',['visitorEntry','museum','store','upperStands','lounge','entrance']));
  for(const roomId of ['homeRoom','guestRoom']){const target=tacticalBoardTarget(roomId);let formation=0;item(target.id,target.p,'切换'+names[roomId]+'战术板阵型',()=>{formation=1-formation;interiors.setTactics?.(formation,roomId);toast(names[roomId]+' · '+tacticalFormations[formation].name+' · 训练阵型示意');},target.reach,target);}
  for(const target of museumTargets){
   const h=target.exhibit;
@@ -57,8 +57,7 @@ export function buildInteractions(scene,interiors,{toast,navigate,showInfo,setEy
    // Exhibits and working doors keep priority over seat discovery.
    const insideRoom=Object.values(roomSpecs).some(s=>Math.abs(currentPosition.x-s.x)<s.w/2+.05&&Math.abs(currentPosition.z-s.z)<s.d/2+.05&&Math.abs(currentPosition.y-s.y-1.7)<2.6);
    const {x,y,z}=currentPosition,feet=y-EYE_HEIGHT;
-   const insidePassage=y<2&&inVisitorPassage(x,z)||onUpperGalleryFloor({x,y:feet,z})||
-    feet>=coreLevels[0]-.2&&feet<=coreLevels.at(-1)+.35&&inCoreShaft(x,z);
+   const insidePassage=y<2&&inVisitorPassage(x,z)||inEnclosedStairAccess({x,y:feet,z});
    if(!selected&&!insideRoom&&!insidePassage){const seat=seating.pick(currentPosition,currentCamera?direction:null);if(seat)selected={...seat,label:'坐下观看球场',act:()=>seating.sit(seat,currentPosition)};
     else if(onFocusSeat){const nearby=seating.nearest(currentPosition);if(nearby)selected={id:'focus-'+nearby.id,label:'附近座位 · 看过去',act:()=>onFocusSeat({seat:nearby.seat,target:nearby.target})};}
    }

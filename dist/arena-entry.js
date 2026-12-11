@@ -19,7 +19,7 @@ const matchDialog=document.getElementById('match-dialog');
 const onlineStatus=document.getElementById('online-scene-status');
 const onlineRetry=document.getElementById('online-scene-retry');
 const inviteStartup=document.getElementById('invite-startup');
-const arenaRuntimeURL='./arena-runtime.js?v=12007';
+const arenaRuntimeURL='./arena-runtime.js?v=12008';
 // Reload a partially constructed WebGL scene in a fresh document, returning
 // to the chosen activity. The retry belongs only to this history entry.
 const retry=history.state?.arenaRetry;
@@ -140,11 +140,17 @@ function enter(mode){
  actions.hidden=false;
  retryButton.hidden=true;
  let sceneDeadline;
- const dependencies=Promise.all([import('./arena-runtime.js?v=12007'),getOnlineLobby(),prepareArenaStyle()]);
+ const dependencies=Promise.all([import('./arena-runtime.js?v=12008'),getOnlineLobby(),prepareArenaStyle()]);
  loading=Promise.race([dependencies,new Promise((_,reject)=>{
   sceneDeadline=setTimeout(()=>reject(Error('球场下载超时')),35000);
  })]).finally(()=>clearTimeout(sceneDeadline))
-  .then(([{startArena},sharedLobby])=>startArena({hub,initial,nightAtStart:night,sharedLobby,onlineStart:!!pendingOnline}))
+  .then(([{startArena},sharedLobby])=>{
+   const onlineStart=!!pendingOnline;
+   const visitorStart=!onlineStart&&!initial.has('experience')&&(
+    ['explore','guided','guided-pitch'].includes(pendingMode)||!pendingMode&&(initial.has('place')||initial.has('view')||initial.has('tour'))
+   );
+   return startArena({hub,initial,nightAtStart:night,sharedLobby,onlineStart,visitorStart});
+  })
   .then(api=>{
    arena=api;
    const applied=arena.getSettings();

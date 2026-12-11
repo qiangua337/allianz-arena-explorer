@@ -14,6 +14,7 @@ const {walkMotionSeconds,walkSpeed}=await import('../dist/walk-motion.js');
 const {tourGoals}=await import('../dist/tour-route.js');
 const {createWalkFrameRate}=await import('../dist/walk-frame-rate.js');
 const {createFramePacer,WALK_FRAME_SLACK}=await import('../dist/frame-pacing.js');
+const {inEnclosedStairAccess,upperAisleEntry}=await import('../dist/building-layout.js');
 
 test('sector batching preserves every triangle, secondary UVs and indexed vertex reuse',()=>{
  const geometry=new THREE.TorusGeometry(110,2,8,128);geometry.rotateX(Math.PI/2);geometry.setAttribute('uv1',geometry.attributes.uv.clone());const chunks=partitionGeometry(geometry);
@@ -183,4 +184,22 @@ test('short gesture gaps preserve the mobile walk budget and recurring long fram
  for(let i=0;i<3;i++)assert.equal(budget.update(1/24,true),1);
  for(let i=0;i<24;i++)assert.equal(budget.update(1/60,false),1);
  assert.equal(budget.update(1/24,true),1,'a long rest discards the previous sample');
+});
+
+test('intermittent long draws around a turn can free pixel work without a sustained low frame rate',()=>{
+ const budget=createWalkFrameRate();
+ for(let i=0;i<30;i++)budget.update(i%4===3?1/26:1/60,true);
+ assert.equal(budget.update(1/60,true),.93);
+});
+
+test('seats stay suppressed on the stair landings and enclosed galleries, and reappear in the open aisle',()=>{
+ for(const point of [
+  {x:102.797,y:40,z:-8.455},
+  {x:101.5,y:40,z:-12.7},
+  {x:106,y:40,z:-24},
+  {x:102.1,y:39.45,z:-36.5},
+  {x:90,y:23.6,z:-30.1}
+ ])assert.equal(inEnclosedStairAccess(point),true,JSON.stringify(point));
+ assert.equal(inEnclosedStairAccess(upperAisleEntry),false);
+ assert.equal(inEnclosedStairAccess({x:87,y:12.2,z:-30.1}),false);
 });

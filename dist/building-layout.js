@@ -72,6 +72,21 @@ export const bridges=[
 ];
 export function onBridge(x,z,b,margin=0){const dx=b.b[0]-b.a[0],dz=b.b[2]-b.a[2],d=dx*dx+dz*dz,t=((x-b.a[0])*dx+(z-b.a[2])*dz)/(d||1);return t>=-.03&&t<=1.03&&Math.abs((x-b.a[0])*dz-(z-b.a[2])*dx)/Math.sqrt(d||1)<b.width/2+margin?t:null;}
 export function inCoreShaft(x,z,margin=0){return x>core.minX-margin&&x<core.maxX+margin&&z>core.start-.01&&z<10+margin;}
+export function inEnclosedStairAccess({x,y,z}){
+ if(x<82||x>107.3||z< -38||z>10.2||y<coreLevels[0]-.45||y>coreLevels.at(-1)+.45)return false;
+ if(inCoreShaft(x,z)||onUpperGalleryFloor({x,y,z}))return true;
+ if(platforms.some(p=>p.id.startsWith('landing')&&Math.abs(y-p.y)<.5&&
+    Math.abs(x-p.x)<=p.w/2+.02&&Math.abs(z-p.z)<=p.d/2+.02))return true;
+ const threshold=upperTierThreshold;
+ if(x>=threshold.x-threshold.steps*threshold.depth&&x<=threshold.x+.02&&
+    Math.abs(z-threshold.z)<threshold.width/2&&y>=threshold.bottom-.12)return true;
+ return bridges.some(bridge=>{
+  if(bridge.id!=='middleGallery'&&bridge.id!=='middleBridge'&&bridge.id!=='loungeBridge')return false;
+  if(Math.abs(y-bridge.a[1])>=.5)return false;
+  const t=onBridge(x,z,bridge);
+  return t!==null&&(bridge.id!=='middleBridge'||t<.98);
+ });
+}
 export function buildingFloors(x,z){const out=[];if(serviceRoomAt({x,y:12.2,z}))out.push(12.2);
  const threshold=upperTierThreshold,along=threshold.x-x;if(along>=0&&along<threshold.steps*threshold.depth&&Math.abs(z-threshold.z)<threshold.width/2)out.push(threshold.top-(threshold.top-threshold.bottom)*Math.min(threshold.steps,Math.floor(along/threshold.depth)+1)/threshold.steps);
  if(inThresholdLanding(x,z))out.push(upperThresholdLanding.y);

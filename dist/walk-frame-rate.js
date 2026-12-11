@@ -6,11 +6,11 @@ const longFrame=1/28;
 // Sample only while the visitor is moving the camera. Scale the canvas, not
 // the walking speed, touch controls, or the route HUD.
 export function createWalkFrameRate(){
- let scale=1,seconds=0,frames=0,slow=0,steady=0,settle=0,pause=0,longFrames=0;
- function interrupt(){seconds=frames=slow=steady=settle=pause=longFrames=0;}
+ let scale=1,seconds=0,frames=0,slow=0,steady=0,settle=0,pause=0,longFrames=0,spikes=0;
+ function interrupt(){seconds=frames=slow=steady=settle=pause=longFrames=spikes=0;}
  function lower(amount){
   scale=Math.max(minScale,Math.round((scale-amount)*100)/100);
-  seconds=frames=slow=steady=longFrames=0;
+  seconds=frames=slow=steady=longFrames=spikes=0;
   settle=1;return scale;
  }
  return {
@@ -24,12 +24,15 @@ export function createWalkFrameRate(){
    pause=0;
    frames++;
    seconds+=delta;
+   if(delta>longFrame)spikes++;
    longFrames=delta>longFrame?longFrames+1:0;
    if(!settle&&longFrames>=4&&scale>minScale)return lower(.12);
    if(seconds<sampleSeconds)return scale;
    const fps=frames/seconds;
-   seconds=frames=0;
+   const stuttering=spikes>=3&&spikes/frames>=.16;
+   seconds=frames=spikes=0;
    if(settle){settle--;longFrames=0;return scale;}
+   if(stuttering&&fps>=42&&scale>minScale)return lower(.07);
    if(fps<47){
     steady=0;
     slow++;

@@ -1,6 +1,6 @@
 import {architecturalMaterials} from './surface-finishes.js';
 import {positionStateChanged} from './position-state.js';
-import {THREE,v,mat,box,beam,sign,Batches,compactGroup} from './kit.js';
+import {THREE,v,mat,box,beam,sign,fittedSign,Batches,compactGroup} from './kit.js';
 import {core,coreFlights,coreLevels,platforms,bridges,upperTierThreshold,upperThresholdLanding,upperGalleryRooms} from './building-layout.js';
 import {orientedCollider} from './access-layout.js';
 import {rectilinearBoundary} from './player-area-layout.js';
@@ -93,7 +93,28 @@ export function buildWalkBuilding(scene){
   ['公共楼梯 →',107.16,42.2,-36.5,-Math.PI/2],['公共楼梯 →',106,42.2,-14.34,Math.PI],['← 公共楼梯',100.34,42.2,-15.5,Math.PI/2],
   ['← 中层看台',101.5,25.8,-31.26,0],['公共楼梯 →',102.66,25.8,-30.1,-Math.PI/2]
  ]){const board=sign(root,text,2,.4,x,y,z,{bg:'#354e57',font:78,sub:'TRIBÜNE · TREPPEN'});board.rotation.y=yaw;signFrame(2,.4,x,y,z,yaw);}
- const threshold=upperTierThreshold;for(let i=0;i<threshold.steps;i++){const y=threshold.top-(i+1)*(threshold.top-threshold.bottom)/threshold.steps,x=threshold.x-(i+.5)*threshold.depth,h=y-38.3;b.add(threshold.depth,h,threshold.width,x,38.3+h/2,threshold.z,tread);b.add(.035,.012,threshold.width-.08,x-threshold.depth*.4,y+.006,threshold.z,pale);}
+ const threshold=upperTierThreshold;
+ const {x:mouthX,z:mouthZ,top:mouthY,width:mouthWidth}=threshold;
+ // A framed exit identifies the change from enclosed gallery to open seats.
+ const gateX=mouthX+.09,gateY=mouthY+2.67;
+ const gateWidth=mouthWidth+.16;
+ b.add(.13,.62,gateWidth,gateX,gateY,mouthZ,trim);
+ b.add(.12,.035,mouthWidth,gateX-.06,gateY-.306,mouthZ,glow);
+ for(const side of [-1,1]){
+  const z=mouthZ+side*(mouthWidth/2+.057);
+  b.add(.145,2.35,.094,gateX,mouthY+1.175,z,trim);
+  b.add(.026,1.65,.031,gateX+.081,mouthY+1.175,z,red);
+ }
+ for(const [side,text,sub,color] of [[1,'上层看台','OBERRANG · UPPER TIER','#a61b35'],[-1,'公共楼梯','TREPPENHAUS · STAIRS','#354e57']]){
+  const plate=fittedSign(root,text,mouthWidth,.53,gateX+side*.071,gateY,mouthZ,{bg:color,sub,font:92});
+  plate.rotation.y=side*Math.PI/2;
+ }
+ for(let i=0;i<threshold.steps;i++){
+  const y=threshold.top-(i+1)*(threshold.top-threshold.bottom)/threshold.steps,x=threshold.x-(i+.5)*threshold.depth,h=y-38.3;
+  b.add(threshold.depth,h,threshold.width,x,38.3+h/2,threshold.z,tread);
+  const end=i===0||i===threshold.steps-1;
+  b.add(end?.067:.035,.012,threshold.width-.08,x-threshold.depth*.35,y+.006,threshold.z,end?trim:pale);
+ }
  const landing=upperThresholdLanding;
  b.add(landing.x1-landing.x0,.18,landing.z1-landing.z0,(landing.x0+landing.x1)/2,landing.y-.09,(landing.z0+landing.z1)/2,tread);
  b.flush();compactGroup(root);const visibilityChanged=positionStateChanged(),center=v(90,15,-5);let visible=true;return {root,colliders,update(position,mode){if(visibilityChanged(position,mode))visible=mode==='orbit'||position.distanceToSquared(center)<32400;if(root.visible!==visible)root.visible=visible;}};
