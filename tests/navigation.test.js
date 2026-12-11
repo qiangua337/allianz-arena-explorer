@@ -22,6 +22,18 @@ test('the complete south entrance approach has no impassable height jump',()=>{
  for(let z=214;z>=139;z-=.1){const floor=floorHeight(0,z,feet,geometry);assert.ok(floor-feet<=MAX_STEP+.001,`height jump at z=${z}`);feet=floor;}
 });
 
+test('the south forecourt and esplanade meet on a continuous shallow slope',()=>{
+ for(const x of [-50,0,50]){
+  let previous=groundHeight(x,140);
+  for(let i=1;i<=740;i++){
+   const z=140+i/10,height=groundHeight(x,z);
+   assert.ok(height<=previous&&previous-height<.004,`uneven ground at ${x}, ${z}`);
+   previous=height;
+  }
+ }
+ assert.equal(groundHeight(0,214),-3-74*8.5/543+.055);
+});
+
 test('the player tunnel staircase still reaches pitch level',()=>{
  let feet=-2.7;
  for(let x=-63;x<=-39;x+=.08){const floor=floorHeight(x,0,feet,geometry);assert.ok(floor-feet<=MAX_STEP+.001);feet=floor;}

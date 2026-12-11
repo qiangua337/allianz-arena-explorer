@@ -116,7 +116,6 @@ export function buildCirculation(parent){
  const glass=mat(0xb3d0d8,{transparent:true,opacity:.24,depthWrite:false,metalness:.18,roughness:.14,side:THREE.DoubleSide});
  const glow=new THREE.MeshBasicMaterial({color:0xfff1d5,toneMapped:false}),green=new THREE.MeshBasicMaterial({color:0x76d7a8,toneMapped:false});
  const ground=mesh(accessRingGeometry(72,90,121,139,ACCESS_BASE,false),floor,root);ground.name='Jointed concrete entrance paving';
- mesh(accessRingGeometry(119,137,151,169,-2.985,false),floor,root).name='Continuous paved arrival apron';
  mesh(accessRingGeometry(91,108,99,116,ACCESS_BASE+.012,false),mat(0x8f9793,{map:floor.map,roughness:.9}),root);
  mesh(ringGeometry(111.2,128.2,111.45,128.45,ACCESS_BASE+.025),red,root);
  mesh(ringGeometry(116,133,116.5,133.5,ACCESS_BASE+.027),edge,root);

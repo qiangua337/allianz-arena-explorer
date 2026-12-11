@@ -1,4 +1,4 @@
-import {ACCESS_BASE,ACCESS_TOP,accessStairs,accessAt,perimeterPoint} from './access-layout.js';
+import {ACCESS_BASE,ACCESS_TOP,accessStairs,accessAt,esplanadeHeight,perimeterPoint} from './access-layout.js';
 import {coreFlights,coreLevels,inCoreShaft,seatingTiers,onBridge,bridges,roomSpecs,roomAt,upperTierThreshold,upperAislePoint,upperAisleEntry,upperThresholdFoot,onUpperGalleryFloor} from './building-layout.js';
 import {furnitureBlocksSegment} from './furniture-layout.js';
 import {playerCorridor,playerLinks,containsFloor} from './player-area-layout.js';
@@ -26,7 +26,7 @@ const nodes={},links=[];
 function node(id,x,y,z,label,hint,level='lower'){nodes[id]={id,x,y,z,label,hint,level};return id;}
 function join(a,b){links.push([a,b]);}
 node('entrance',0,-4.103,214,'南侧正门','沿正门中央开放通道前行');
-node('security',0,-3.7,180,'穿过正门','沿金色地线进入大厅');
+node('security',0,esplanadeHeight(180)+.055,180,'穿过正门','沿金色地线进入大厅');
 node('forecourt',0,ACCESS_BASE,132,'大厅入口','从中间的开放门进入');
 node('door',0,ACCESS_BASE,122,'进入接待大厅','进入接待大厅，跟随所选目的地的路线');
 node('reception',0,ACCESS_BASE,113,'接待大厅','沿金色路线右转，前往对应入口或公共楼梯');

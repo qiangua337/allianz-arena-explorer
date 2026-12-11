@@ -1,11 +1,12 @@
 import {landscapeMaterials,landscapePathGeometry,buildSouthPromenade,buildSouthMarginalPlanting,buildNightGroundSpill} from './landscape-finishes.js';
+import {esplanadeHeight as esplanadeY} from './access-layout.js';
 import {compactStaticMeshes} from './scene-budget.js';
 import {THREE,TAU,v,mat,mesh,box,beam,sign,cylinder,superpoint,ringGeometry,curveLine,Batches,seeded,floorTexture,repeatTex,wallCollider} from './kit.js';
 
-export function esplanadeY(z){return -3-THREE.MathUtils.clamp((z-140)/543,0,1)*8.5;}
+export {esplanadeY};
 
 function buildSouthGate(group,b,colliders,{dark,metal,pale,lightMat}){
- const y=esplanadeY(178)+.055;
+ const y=esplanadeY(178)+.055,columnY=esplanadeY(174)+.055,gateY=esplanadeY(179)+.055;
  const aluminum=mat(0xb9c1c3,{metalness:.55,roughness:.46});
  const entryGreen=new THREE.MeshBasicMaterial({color:0x35e298,toneMapped:false});
  // A folded fascia and a lined underside give the canopy a visible
@@ -15,10 +16,11 @@ function buildSouthGate(group,b,colliders,{dark,metal,pale,lightMat}){
  b.add(104,.05,.49,0,y+4.03,184.1,aluminum);
  b.add(104,.14,.44,0,y+4.61,172.12,dark);
  for(const x of[-50,-30,-10,10,30,50]){
-  b.add(.38,4.6,.38,x,y+2.3,174,metal);
-  b.add(.38,.18,.38,x,y+.09,174,dark);
+  const columnHeight=y+4.6-columnY;
+  b.add(.38,columnHeight,.38,x,columnY+columnHeight/2,174,metal);
+  b.add(.38,.18,.38,x,columnY+.09,174,dark);
   b.add(.37,.24,11.6,x,y+4.57,178,metal);
-  wallCollider(colliders,x,174,.38,.38,y,y+4.6);
+  wallCollider(colliders,x,174,.38,.38,columnY,y+4.6);
  }
  for(const x of[-40,-20,0,20,40]){
   b.add(19.7,.055,11.6,x,y+4.67,178,pale);
@@ -37,6 +39,7 @@ function buildSouthGate(group,b,colliders,{dark,metal,pale,lightMat}){
  // sit within its original footprint, including the visible plinth.
  for(let i=0;i<10;i++)for(const side of[-1,1]){
   const x=side*(2.8+i*5);
+  const y=gateY;
   b.add(.45,.10,1.7,x,y+.05,179,dark);
   b.add(.43,.96,1.64,x,y+.58,179,aluminum);
   b.add(.45,.07,1.68,x,y+1.095,179,metal);
@@ -128,13 +131,19 @@ export function buildWorld(scene){
  const terrain=mesh(new THREE.PlaneGeometry(10000,10000),grass,group,0,-12.2,0);terrain.rotation.x=-Math.PI/2;
  mesh(ringGeometry(0,0,151,169,-3,2.8,256),concrete,group);
  // The esplanade is an elevated landscape above the car parks, not a flat parking lot.
- const deckGeom=new THREE.PlaneGeometry(136,543,20,60);deckGeom.rotateX(-Math.PI/2);const p=deckGeom.attributes.position;for(let i=0;i<p.count;i++){const z=p.getZ(i)+405.5;p.setY(i,esplanadeY(z));p.setZ(i,z);}deckGeom.computeVertexNormals();const deck=mesh(deckGeom,grass,group);
+ const deckGeom=new THREE.PlaneGeometry(136,543,20,60);deckGeom.rotateX(-Math.PI/2);
+ const p=deckGeom.attributes.position;
+ for(let i=0;i<p.count;i++){
+  // Put more of the existing rows into the curved part of the grade.
+  const row=Math.floor(i/21);
+  const z=row<=30?134+86*row/30:220+457*(row-30)/30;
+  p.setY(i,esplanadeY(z));p.setZ(i,z);
+ }
+ deckGeom.computeVertexNormals();mesh(deckGeom,grass,group);
  function ribbon(points,width){mesh(landscapePathGeometry(points,width,esplanadeY),surfaces.path,group);}
- ribbon([[-53,132],[-30,200],[35,290],[15,380],[-39,475],[-29,570],[0,680]],11);
- ribbon([[50,132],[29,205],[-31,295],[-13,385],[36,480],[25,575],[0,680]],11);
- ribbon([[-65,140],[-60,310],[-61,500],[-59,680]],7);
- ribbon([[65,140],[60,310],[61,500],[59,680]],7);
- for(const z of[225,365,510,625])ribbon([[-65,z],[-22,z+12],[24,z-9],[65,z+3]],7);
+ ribbon([[0,222],[0,226],[-17,250],[-32,280],[-26,332],[4,413],[15,490],[5,574],[0,680]],13.6);
+ ribbon([[-46,185],[-45,218],[-51,275],[-47,341],[-39,421],[-48,500],[-57,582],[-43,680]],9.5);
+ ribbon([[46,185],[42,228],[49,290],[53,366],[42,435],[36,505],[42,581],[49,680]],9.5);
  buildSouthPromenade(group,esplanadeY,concrete);
  buildSouthMarginalPlanting(group,esplanadeY);
  buildSouthGate(group,b,colliders,{dark,metal,pale,lightMat});
@@ -171,7 +180,7 @@ export function buildWorld(scene){
  // Mount the wayfinding fascia on the booth roofs, above the open gap.
  for(const x of[-22,-6,6,22])b.add(.32,2.8,.45,x,-.99,welcomeZ,metal);
  b.add(49,2.6,.24,0,1.45,welcomeZ,red);
- sign(group,'WILLKOMMEN · ALLIANZ ARENA',49,2.6,0,1.45,welcomeZ+.125,{bg:'#bf1732',fg:'#fff',font:95,h:160});
+ sign(group,'WILLKOMMEN · ALLIANZ ARENA',33,1.8,0,1.45,welcomeZ+.125,{fg:'#fff',font:94,w:2048,h:160});
  const exitBoard=sign(group,'SÜDAUSGANG · SOUTH EXIT',49,2.6,0,1.45,welcomeZ-.125,{bg:'#366b58',fg:'#fff',font:95,h:160});
  exitBoard.rotation.y=Math.PI;
  sign(group,'EINGANG SÜD   →',18,2.6,-60,-.2,167,{bg:'#c81a36',fg:'#fff',font:90,h:180});
@@ -180,6 +189,14 @@ export function buildWorld(scene){
  const lampPositions=[];for(let i=0;i<20;i++){const z=157+i*25;for(const side of[-1,1])lampPositions.push(v(side*(56+Math.sin(i*.9)*3),esplanadeY(z),z));}for(let i=0;i<20;i++){const p=superpoint(143,157,i/20*TAU,2.8);p.y=-3;if(p.z>140&&Math.abs(p.x)<5)continue;lampPositions.push(p);}
  const globeGeometry=new THREE.SphereGeometry(.72,8,8);const poleGeometry=new THREE.CylinderGeometry(.055,.08,7.6,6);const lamps=new THREE.InstancedMesh(globeGeometry,lightMat,lampPositions.length),poles=new THREE.InstancedMesh(poleGeometry,metal,lampPositions.length),d=new THREE.Object3D();lampPositions.forEach((p,i)=>{d.position.copy(p).add(v(0,8,0));d.scale.set(.58,1.2,.58);d.updateMatrix();lamps.setMatrixAt(i,d.matrix);d.position.copy(p).add(v(0,3.8,0));d.scale.set(1,1,1);d.updateMatrix();poles.setMatrixAt(i,d.matrix);});group.add(lamps,poles);
  const benchWood=mat(0x897251,{roughness:.78});
+ for(const x of [-12,12]){
+  const z=197,y=esplanadeY(z)+.055;
+  b.add(3.25,.37,.71,x,y+.185,z,concrete);
+  for(const slat of[-.23,-.08,.08,.23])b.add(3.34,.091,.137,x,y+.412,z+slat,benchWood);
+  b.add(.11,.34,.19,x-1.62,y+.61,z,metal);
+  b.add(.11,.34,.19,x+1.62,y+.61,z,metal);
+  wallCollider(colliders,x,z,3.34,.71,y,y+.8);
+ }
  for(let j=0;j<24;j++){
   const z=175+j*20,x=j%2?50:-50,y=esplanadeY(z);
   for(const slat of[-.17,0,.17])b.add(2,.081,.15,x,y+.51,z+slat,benchWood);

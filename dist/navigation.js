@@ -1,6 +1,6 @@
 import {pressFloorRise} from './facility-layout.js';
 import {buildingFloors,inCoreShaft,onBridge,bridges,platforms} from './building-layout.js';
-import {accessAt,accessHeightAt,ACCESS_BASE,ACCESS_TOP} from './access-layout.js';
+import {accessAt,accessHeightAt,esplanadeHeight,ACCESS_BASE,ACCESS_TOP} from './access-layout.js';
 import {visitorFloor,inVisitorPassage} from './tour-route.js';
 import {serviceRoomAt} from './service-layout.js';
 import {playerCorridor,playerShower,playerLinks,containsFloor} from './player-area-layout.js';
@@ -9,7 +9,7 @@ import {playerCorridor,playerShower,playerLinks,containsFloor} from './player-ar
 export const EYE_HEIGHT=1.7;
 export const MAX_STEP=.8;
 export const mainEntrance={x:0,z:214,look:[0,0,174]};
-export const esplanadeHeight=z=>-3-Math.max(0,Math.min(1,(z-140)/543))*8.5;
+export {esplanadeHeight};
 const within=(x,z,a,b,n)=>Math.abs(x)<=a&&Math.abs(z)<=b&&Math.pow(Math.abs(x)/a,n)+Math.pow(Math.abs(z)/b,n)<=1;
 const inRoom=(x,z,s)=>Math.abs(x-s.x)<s.w/2&&Math.abs(z-s.z)<s.d/2;
 const emptyRooms=Object.freeze({});

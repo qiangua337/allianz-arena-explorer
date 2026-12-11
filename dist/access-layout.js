@@ -3,6 +3,16 @@ export const ACCESS_TOP=12.2;
 export const ACCESS_STEPS=84;
 export const ACCESS_RUN=31.08;
 export const ACCESS_WIDTH=5.8;
+
+export function esplanadeHeight(z){
+ const slope=8.5/543;
+ if(z>=214)return -3-Math.min(z-140,543)*slope;
+ // Ease out of the level forecourt, then meet the existing deck grade.
+ const run=44,t=Math.max(0,(z-170)/run);
+ const drop=74*slope-.055;
+ return -3.055-t*t*(drop*(3-2*t)+run*slope*(t-1));
+}
+
 const TAU=Math.PI*2;
 export function perimeterPoint(a,b,t,n=2.8){const c=Math.cos(t),s=Math.sin(t);return{x:a*Math.sign(c)*Math.abs(c)**(2/n),z:b*Math.sign(s)*Math.abs(s)**(2/n)};}
 export function perimeterNormal(a,b,t,n=2.8){const p=perimeterPoint(a,b,t-.0001,n),q=perimeterPoint(a,b,t+.0001,n),x=q.z-p.z,z=p.x-q.x,d=Math.hypot(x,z);return{x:x/d,z:z/d};}
