@@ -12,7 +12,7 @@ export function atlasGeometry(geometries,hair,{keeper=false}={}){
  for(const[name,size]of Object.entries({position:3,normal:3,uv:2,skinIndex:4,skinWeight:4})){const out=name==='skinIndex'?new Uint16Array(total*size):new Float32Array(total*size);let offset=0;for(const[part,g]of parts){const source=g.attributes[name];for(let i=0;i<source.count;i++)for(let j=0;j<size;j++){let value=source.array[i*size+j];if(name==='uv'){if(part==='socks'||part==='shorts')value=((value%1)+1)%1;if(part==='face')value=(value-faceTextureWindow[j])/(faceTextureWindow[j+2]-faceTextureWindow[j]);const cell=cells[part];value=j===0?cell[0]+.002+value*(cell[2]-.004):1-cell[1]-cell[3]+.002+value*(cell[3]-.004);}out[(offset+i)*size+j]=value;}offset+=source.count;}result.setAttribute(name,new THREE.BufferAttribute(out,size));}
  const indices=[];let offset=0;for(const[part,g]of parts){ranges[part]={start:offset,count:g.attributes.position.count,indexStart:indices.length,indexCount:g.index.count};for(const i of g.index.array)indices.push(i+offset);offset+=g.attributes.position.count;}result.setIndex(indices);result.computeBoundingSphere();result.userData.parts=ranges;return result;
 }
-function kitColors(d){
+export function kitColors(d){
  const official=d.team==='official',staff=['coach','assistant','doctor','physio'].includes(d.role),away=d.team==='away';
  if(official||staff)return{shirt:official?'#77cbd1':'#27343c',shorts:'#222c31',ink:'#f4f1e8',socks:'#27343c'};
  if(d.keeper)return{shirt:away?'#9584b2':'#176f62',shorts:away?'#6b5f85':'#176f62',ink:'#f4f1e8',socks:'#dfdfd6'};

@@ -2,6 +2,7 @@ import {THREE,canvasTexture,mesh} from './kit.js';
 import {tackleWindow} from './football-assist.js';
 import {shotGuideTiming,sampleShotGuide,shotReadout,shotGuideSpread} from './shot-feedback.js';
 import {footballBallForDisplay} from './football-controls.js';
+import {buildCompactMatchPlayers} from './compact-match-players.js';
 
 function markGuideBuffer(attribute,count){
  // Keep a pending write if the previous frame never drew the guide.
@@ -16,6 +17,7 @@ function markGuideBuffer(attribute,count){
 export function buildFootballView(scene,ball,players,{getRenderCamera}={}){
  const root=new THREE.Group();root.name='Playable football cues';root.visible=false;scene.add(root);
  let enabled=false,hasBallSample=false,ballX=0,ballZ=0;
+ let compactPlayers=null,useCompact=false;
  const ballAxis=new THREE.Vector3();
  const lastCameraWorld=new THREE.Matrix4(),lastCameraProjection=new THREE.Matrix4();
  let lastCamera=null;
@@ -71,7 +73,11 @@ export function buildFootballView(scene,ball,players,{getRenderCamera}={}){
  const shadowMaterial=new THREE.MeshBasicMaterial({map:shadowMap,transparent:true,opacity:.4,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
  const shadow=mesh(new THREE.PlaneGeometry(.55,.55).rotateX(-Math.PI/2),shadowMaterial,root,0,.012,0);shadow.name='Game ball contact shadow';shadow.renderOrder=1;
  const ballMarker=mesh(new THREE.RingGeometry(.16,.185,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xe9eee7,transparent:true,opacity:.45,depthWrite:false,side:THREE.DoubleSide}),root,0,.016,0);ballMarker.name='Game ball marker';
- return{root,cameraChanged,setEnabled(value){enabled=!!value;root.visible=enabled;hasBallSample=false;lastCamera=null;if(enabled&&ball){ball.matrixAutoUpdate=true;ball.matrixWorldAutoUpdate=true;ball.updateMatrix();}if(!enabled)controlled.visible=false;},update(state,time,viewer,{firstPerson=false}={}){
+ return{root,cameraChanged,setCompactPlayers(value){
+  useCompact=!!value;
+  if(useCompact&&!compactPlayers){compactPlayers=buildCompactMatchPlayers();root.add(compactPlayers.root);}
+  if(!useCompact&&compactPlayers)compactPlayers.root.visible=false;
+ },setEnabled(value){enabled=!!value;root.visible=enabled;hasBallSample=false;lastCamera=null;if(enabled&&ball){ball.matrixAutoUpdate=true;ball.matrixWorldAutoUpdate=true;ball.updateMatrix();}if(!enabled)controlled.visible=false;},update(state,time,viewer,{firstPerson=false}={}){
   if(!enabled||!state?.ball)return;root.visible=true;const p=state.players.find(p=>p.id===state.controlledId&&!p.trainingInactive),b=state.ball;
   const next=state.players.find(p=>p.id===state.nextPlayerId&&!p.trainingInactive);nextPlayer.visible=!state.replay&&!!next&&next.id!==state.controlledId;if(next)nextPlayer.position.set(next.x,2.15,next.z);controlled.visible=!!p&&!state.replay;
   if(p){
@@ -114,6 +120,8 @@ export function buildFootballView(scene,ball,players,{getRenderCamera}={}){
   ballMarker.visible=height<1.5&&!state.replay&&markerDistance>5;
   lastCamera=getRenderCamera?.()??null;
   if(lastCamera){lastCameraWorld.copy(lastCamera.matrixWorld);lastCameraProjection.copy(lastCamera.projectionMatrix);}
-  players.root.visible=players.ready;players.updateMatch(state,time,viewer,{firstPerson,camera:lastCamera});
+  players.root.visible=!useCompact&&players.ready;
+  if(useCompact)compactPlayers.update(state,time,firstPerson);
+  else players.updateMatch(state,time,viewer,{firstPerson,camera:lastCamera});
  }};
 }

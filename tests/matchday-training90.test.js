@@ -158,6 +158,27 @@ test('a subsequent online match has no training state, readies once, and unsubsc
  experience.exit();assert.equal(listeners.size,0);assert.equal(leaves,1);assert.equal(experience.online,false);
 });
 
+test('online kickoff readies a visible compact squad when player assets stall and upgrades in place',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const gate=deferred(),{experience,calls,run}=fixture({prepareGate:gate,onPrepare:()=>new Promise(()=>{})});
+ const server=createFootballSimulation({humanTeams:['home','away']});
+ const session={team:'home',opponent:'dortmund',code:'ABCDEFGH',connection:'connected',latency:70,
+  room:{started:true,seats:[{team:'home',paused:false},{team:'away',paused:false}]},packet:packOnlineState(server.state,1),
+  subscribe:()=>()=>{},send:()=>true,sendInput:()=>1,setReady:()=>calls.ready++,leave(){}};
+ const started=experience.start(false,true,session);
+ assert.equal(document.body.dataset.matchActors,'loading');
+ t.mock.timers.tick(4001);
+ await started;
+ run(.2);
+ assert.equal(calls.ready,1);
+ assert.deepEqual(calls.prepares,[],'GPU precompilation cannot block online readiness');
+ assert.equal(document.body.dataset.matchActors,'compact');
+ gate.resolve();await flush();
+ assert.equal(calls.ready,1);
+ assert.equal(document.body.dataset.matchActors,'full');
+ experience.exit();
+});
+
 test('ready models start an ordinary match and training while the audio download remains unresolved',async()=>{
  for(const drill of [null,'free']){
   const sound=deferred(),{experience,node,run,calls}=fixture({audioStart:()=>sound.promise});

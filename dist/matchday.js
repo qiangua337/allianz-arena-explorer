@@ -15,13 +15,16 @@ import {buildMatchSetup} from './football-setup.js';
 import {matchClubs} from './football-teams.js';
 import {writeHudProperty,writeHudAttribute,writeHudDataset} from './hud-write.js';
 
-export function buildMatchdayExperience({scene,stadium,onBegin,onPose,onFinish,onExit,onPause,onPrepare,onVisitBench,onGameCamera,onGameView,onReadGameInput,onInputInterrupted,getGameRenderCamera,toast,sharedLobby,reducedMotion=false,mobile=false}){
+const ONLINE_ACTOR_WAIT=4000;
+
+export function buildMatchdayExperience({scene,stadium,onBegin,onPose,onFinish,onExit,onPause,onPrepare,onApplyQuality,onVisitBench,onGameCamera,onGameView,onReadGameInput,onInputInterrupted,getGameRenderCamera,toast,sharedLobby,reducedMotion=false,mobile=false}){
  const $=id=>document.getElementById(id),dialog=$('match-dialog'),panel=$('match-controls'),crowd=createLazyCrowd(()=>buildMatchdayCrowd(stadium.bowl,stadium.seatPositions,{mobile,reducedMotion})),players=buildEntrancePlayers(scene,{mobile});
  let active=false,cinematic=false,paused=false,pending=false,time=0,playerSeconds=0,worldTime=0,uiClock=0,visualClock=0,redraw=false,token=0,lastCountdown=-1,roared=false,steps=0,stepDistance=0,lastPosition=null,lastGamePaused=null;
  const setting=buildMatchdaySet(stadium.bowl,stadium.matchBall);
  if(players.preview)buildPlayerStudio(players.preview);
  let storage;try{storage=globalThis.localStorage;}catch{}const setup=buildMatchSetup(storage),trainingRecords=createTrainingRecords(storage),recordLines=new Map();
  let lastYaw=0,rosterWasPaused=false,lastCheer=-10,lastEntrancePoseAt=0;
+ let matchActors='';
  for(const[team,title,xi]of [['home','FC BAYERN',homeXI],['away','DORTMUND',awayXI]]){const section=document.createElement('section'),heading=document.createElement('h3');heading.textContent=title;section.append(heading);for(const player of [...xi,...substitutes.filter(p=>p.team===team)]){const row=document.createElement('div'),number=document.createElement('b'),name=document.createElement('span');row.className='roster-player';number.textContent=player.player.number;name.textContent=player.player.name+(player.keeper?' · GK':'')+(player.role==='substitute'?' · 替补':'');row.append(number,name);section.append(row);}$('match-roster-content').append(section);}
  const audio=createMatchdayAudio({onState:state=>{document.body.dataset.matchSound=state.state;$('match-volume').value=String(Math.round(state.volume*100));$('match-mute').setAttribute('aria-pressed',String(state.muted));$('match-mute').setAttribute('aria-label',state.state==='unavailable'?'重试加载看台声':state.muted?'开启看台声':'静音看台声');const labels={loading:'声浪加载中',unavailable:'声音未加载 · 点击重试',playing:'看台声浪',muted:'已静音',paused:'声音已暂停',off:'声音已关闭'};$('match-audio-status').textContent=labels[state.state]||'看台声浪';}});
  const game=buildPlayableMatch({scene,stadium,players,audio,mobile,toast,trainingRecords,onCamera:onGameCamera,onView:onGameView,onReadGameInput,onInputInterrupted,getRenderCamera:getGameRenderCamera,onPause:setPaused,onRestart:()=>start(false,true,game.network,game.training),onExit:exit,onChangeMatch:()=>{const training=game.training;exit();launch(training?'training':undefined);},onCheer:cheer,onCrowdReaction:intensity=>{if(!game.training)crowd.react(worldTime,intensity);}});
@@ -34,7 +37,7 @@ export function buildMatchdayExperience({scene,stadium,onBegin,onPose,onFinish,o
   writeHudProperty(document.body.dataset,'matchBall',ball?[ball.x,ball.y,ball.z].map(n=>n.toFixed(3)).join(','):'');
   // The entrance controls remain mounted during matches. Unchanged hidden
   // labels and body selectors must not invalidate style on every HUD tick.
-  writeHudDataset(document.body,{matchday:state,matchProgress:(time/ENTRANCE_DURATION).toFixed(3),matchCrowd:active?crowd.count:0,matchCrowdNear:active?crowd.nearCount:0,matchCrowdVisitors:active?crowd.visitorCount:0,matchCrowdAsset:crowd.assetState,matchAudioSeconds:audio.duration.toFixed(2),matchPlayers:active?players.positions:''});
+  writeHudDataset(document.body,{matchday:state,matchActors:active?matchActors:'',matchProgress:(time/ENTRANCE_DURATION).toFixed(3),matchCrowd:active?crowd.count:0,matchCrowdNear:active?crowd.nearCount:0,matchCrowdVisitors:active?crowd.visitorCount:0,matchCrowdAsset:crowd.assetState,matchAudioSeconds:audio.duration.toFixed(2),matchPlayers:active?players.positions:''});
   for(const [name,value] of [['match-cinematic',active&&cinematic],['match-free',active&&!cinematic],['match-paused',stopped]])if(document.body.classList.contains(name)!==value)document.body.classList.toggle(name,value);
   writeHudProperty($('match-status'),'textContent',pending?'正在准备入场体验':stopped?'体验已暂停':cinematic?sample.label:'比赛日 · 自由漫游');
   writeHudProperty($('match-pause'),'textContent',stopped?'继续':'暂停');writeHudAttribute($('match-pause'),'aria-label',stopped?'继续入场体验':'暂停入场体验');writeHudProperty($('match-pause'),'hidden',!cinematic&&!stopped);
@@ -59,14 +62,65 @@ export function buildMatchdayExperience({scene,stadium,onBegin,onPose,onFinish,o
  }
  async function start(automatic=false,play=false,network=null,training=null){training=!network&&trainingDrills.some(d=>d.id===training)?training:null;const id=++token;if(game.active)game.exit(!!network&&game.network===network);active=true;cinematic=automatic;paused=false;lastGamePaused=null;pending=true;time=automatic?0:ENTRANCE_DURATION;playerSeconds=automatic?0:200;lastCountdown=-1;roared=false;stepDistance=0;lastPosition=null;panel.hidden=false;document.body.classList.add('match-active');crowd.setEnabled(!training);setting.setEnabled(!training);stadium.setMatchday?.(!training);players.root.visible=false;players.reset();
   lastEntrancePoseAt=0;
+  matchActors='loading';
   const options={...setup.options,...(training?{training}:{}),...(network?{opponent:network.opponent,homeClub:network.homeClub,difficulty:'regular'}:{})};
   const {home,away}=play?matchClubs(options.homeClub,options.opponent):matchClubs();
   const sound=audio.start({ambience:!training});
   const audience=training?null:crowd.prepare().catch(()=>false);
-  if(network&&audience)audience.then(ready=>{
-   if(!ready&&active&&id===token)toast?.('观众贴图暂未载入，先显示轻量形象。');
-  });
-  const models=Promise.all([players.prepare(),network?true:audience??true]).then(async([,crowdReady])=>{if(!active||id!==token)return;players.setOpponent(away.id,home.id);crowd.setOpponent(away);if(!crowdReady)toast?.('观众贴图暂未载入，先显示轻量形象；重新开球可重试。');await onPrepare?.(players.root);if(!active||id!==token)return;if(!training)await onPrepare?.(crowd.root);if(!active||id!==token)return;if(play)await onPrepare?.(game.root);});dialog.close();onBegin?.({cinematic:automatic,playing:play});if(play)game.start(options,network);if(automatic)onPose?.(entranceSample(0,{reducedMotion}),{instant:true});renderUI();sound.then(value=>{if(!value&&active&&id===token)toast?.('声景暂未加载，可点击声音按钮重试；画面仍可继续体验。');},()=>{if(active&&id===token)toast?.('声景暂未加载，可点击声音按钮重试；画面仍可继续体验。');});const [modelResult]=await Promise.allSettled([models]);if(!active||id!==token)return;pending=false;if(modelResult.status==='rejected'){toast?.('球员模型未加载，请检查网络后重试。');if(play)game.fail();}else if(play)game.ready();renderUI();
+  const playerPreparation=players.prepare({staged:!!network});
+  const isCurrent=()=>active&&id===token;
+  dialog.close();onBegin?.({cinematic:automatic,playing:play});
+  if(play){game.start(options,network);game.useCompactPlayers(false);}
+  if(automatic)onPose?.(entranceSample(0,{reducedMotion}),{instant:true});
+  renderUI();
+  const soundUnavailable=()=>{if(isCurrent())toast?.('声景暂未加载，可点击声音按钮重试；画面仍可继续体验。');};
+  sound.then(loaded=>{if(!loaded)soundUnavailable();},soundUnavailable);
+
+  if(network){
+   crowd.setOpponent(away);
+   onApplyQuality?.(crowd.root);onApplyQuality?.(game.root);
+   audience?.then(ready=>{if(!ready&&isCurrent())toast?.('观众贴图暂未载入，先显示轻量形象。');});
+   const detailed=playerPreparation.then(()=>{
+    if(!isCurrent())return false;
+    players.setOpponent(away.id,home.id);onApplyQuality?.(players.root);
+    return true;
+   }).catch(()=>false);
+   let timer;
+   const ready=await Promise.race([detailed,new Promise(resolve=>{timer=setTimeout(()=>resolve(false),ONLINE_ACTOR_WAIT);})]);
+   clearTimeout(timer);
+   if(!isCurrent())return;
+   matchActors=ready?'full':'compact';pending=false;
+   if(!ready){
+    game.useCompactPlayers(true);
+    toast?.('先用流畅球员模型开球，完整模型就绪后自动切换。');
+    detailed.then(loaded=>{
+     if(!loaded||!isCurrent())return;
+     game.useCompactPlayers(false);matchActors='full';renderUI();
+    });
+   }
+   game.ready();renderUI();
+   return;
+  }
+
+  try{
+   const [,crowdReady]=await Promise.all([playerPreparation,audience??true]);
+   if(!isCurrent())return;
+   players.setOpponent(away.id,home.id);crowd.setOpponent(away);
+   if(!crowdReady)toast?.('观众贴图暂未载入，先显示轻量形象；重新开球可重试。');
+   await onPrepare?.(players.root);
+   if(!isCurrent())return;
+   if(!training)await onPrepare?.(crowd.root);
+   if(!isCurrent())return;
+   if(play)await onPrepare?.(game.root);
+   if(!isCurrent())return;
+   matchActors='full';pending=false;
+   if(play)game.ready();
+  }catch{
+   if(!isCurrent())return;
+   matchActors='failed';pending=false;
+   toast?.('球员模型未加载，请检查网络后重试。');if(play)game.fail();
+  }
+  renderUI();
  }
  function finish(){if(!active||game.active)return;time=ENTRANCE_DURATION;playerSeconds=Math.max(playerSeconds,ENTRANCE_DURATION);cinematic=false;paused=false;onPose?.(entranceSample(time,{reducedMotion}),{instant:true});audio.setPaused(false);if(!roared){roared=true;audio.cheer();}onFinish?.();renderUI();}
  function setPaused(value){if(!active)return;paused=value;if(game.active)game.setPaused(value);const stopped=pausedNow();audio.setPaused(stopped);lastGamePaused=game.active?stopped:null;onPause?.(stopped);renderUI();}

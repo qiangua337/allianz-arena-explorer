@@ -121,6 +121,24 @@ test('one session opens one socket and a foreground mobile tab wakes only a pend
  }finally{session.close();}
 });
 
+test('a healthy lobby retries missing ready acknowledgement and stops as soon as it appears',async t=>{
+ t.mock.timers.enable({apis:['setTimeout','setInterval','Date']});
+ FakeSocket.instances=[];
+ const session=createOnlineSession(seat,{origin:'https://arena.example',WebSocketClass:FakeSocket});
+ try{
+  const connected=session.connect(),wire=FakeSocket.instances[0];
+  const waiting={...room,started:false,seats:room.seats.map(p=>({...p,ready:false}))};
+  wire.message({type:'welcome',protocol:2,room:waiting});await connected;
+  session.setReady(true);
+  const sent=()=>wire.messages.filter(packet=>packet.type==='ready'&&packet.ready).length;
+  t.mock.timers.tick(2001);
+  assert.equal(sent(),2);
+  wire.message({type:'state',state:null,room:{...waiting,seats:waiting.seats.map(p=>({...p,ready:p.team===seat.team}))}});
+  t.mock.timers.tick(5000);
+  assert.equal(sent(),2);
+ }finally{session.close();}
+});
+
 test('first connection stays open for an additional handshake when the first try stalls',async t=>{
  t.mock.timers.enable({apis:['setTimeout','setInterval','Date']});
  FakeSocket.instances=[];

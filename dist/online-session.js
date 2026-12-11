@@ -46,8 +46,9 @@ export function createOnlineSession(seat,{origin=globalThis.location?.origin,Web
  let socket=null,stopped=false,retry=null,heartbeat=null,socketTimer=null,attempt=0,firstResolve,firstReject,firstTimer,disconnectSince=null,desiredReady=false,inputSequence=0,lastSnapshotAt=0,lastMessageAt=0,lastPingAt=0,requestSequence=0;const listeners=new Set(),pendingRequests=new Map();
  let timedSnapshotAt=null,timedServerTime=0;
  let receiptTimer=null;
+ let lastReadyAt=0;
  let firstConnection=null;
- const session={...seat,connection:'connecting',transportStage:'opening',error:'',room:null,packet:null,latency:0,jitter:0,request(message,inRoom){if(session.connection!=='connected')return Promise.reject(Error('连接尚未就绪'));const id=++requestSequence;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pendingRequests.delete(id);reject(Error('请求超时，请重试'));},8000);pendingRequests.set(id,{resolve,reject,timer,inRoom});if(!session.send({...message,id})){clearTimeout(timer);pendingRequests.delete(id);reject(Error('连接中断'));}});},setReady(value){desiredReady=!!value;session.send({type:'ready',ready:desiredReady});},subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},send(message){if(socket?.readyState!==1)return false;try{socket.send(JSON.stringify(message));return true;}catch{recover('连接中断，正在重连');return false;}},sendInput(input){const seq=++inputSequence;return session.send({type:'input',...safeOnlineInput(input),seq})?seq:0;},connect(){
+ const session={...seat,connection:'connecting',transportStage:'opening',error:'',room:null,packet:null,latency:0,jitter:0,request(message,inRoom){if(session.connection!=='connected')return Promise.reject(Error('连接尚未就绪'));const id=++requestSequence;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pendingRequests.delete(id);reject(Error('请求超时，请重试'));},8000);pendingRequests.set(id,{resolve,reject,timer,inRoom});if(!session.send({...message,id})){clearTimeout(timer);pendingRequests.delete(id);reject(Error('连接中断'));}});},setReady(value){desiredReady=!!value;sendReady();},subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},send(message){if(socket?.readyState!==1)return false;try{socket.send(JSON.stringify(message));return true;}catch{recover('连接中断，正在重连');return false;}},sendInput(input){const seq=++inputSequence;return session.send({type:'input',...safeOnlineInput(input),seq})?seq:0;},connect(){
   if(stopped)return Promise.reject(Error(session.error||'连接已关闭'));
   if(firstConnection)return firstConnection;
   networkEvents.addEventListener?.('online',networkRestored);
@@ -64,6 +65,7 @@ export function createOnlineSession(seat,{origin=globalThis.location?.origin,Web
  function rejectPending(message){clearTimeout(receiptTimer);receiptTimer=null;for(const request of pendingRequests.values()){clearTimeout(request.timer);request.reject(Error(message));}pendingRequests.clear();}
  function queueReconnect(message){if(stopped)return;clearInterval(heartbeat);clearTimeout(socketTimer);clearTimeout(retry);heartbeat=socketTimer=retry=null;socket=null;rejectPending('同步中断，请在恢复后核对设置');session.connection='reconnecting';session.transportStage='retry';session.error=message;emit();if(stopped)return;if(disconnectSince===null)disconnectSince=Date.now();if(Date.now()-disconnectSince>55000){session.error='未能重新连接，请退出后重新创建房间';session.close();return;}clearTimeout(retry);retry=setTimeout(open,Math.min(5000,500*2**attempt++));}
  function recover(message){const previous=socket;queueReconnect(message);try{previous?.close(4002,'同步中断，重新连接');}catch{}}
+ function sendReady(){lastReadyAt=Date.now();session.send({type:'ready',ready:desiredReady});}
  function networkRestored(){
   if(stopped)return;
   if(retry!==null){clearTimeout(retry);open();}
@@ -96,6 +98,8 @@ export function createOnlineSession(seat,{origin=globalThis.location?.origin,Web
   // shared pause deliberately has no state stream, so only active play uses
   // the snapshot deadline; pong traffic still proves a paused link is alive.
   if(now-lastMessageAt>=12000||active&&now-lastSnapshotAt>=6000){recover('比赛同步中断，正在恢复连接');return;}
+  if(desiredReady&&session.room&&!session.room.ended&&now-lastReadyAt>=2000&&
+     session.room.seats?.some(player=>player.team===seat.team&&!player.ready))sendReady();
   if(now-lastPingAt>=4000){lastPingAt=now;session.send({type:'ping',at:now});}
  }
  function open(){
@@ -134,7 +138,7 @@ export function createOnlineSession(seat,{origin=globalThis.location?.origin,Web
    },100);
   }
   socket.onmessage=event=>{if(current!==socket)return;let p;try{p=JSON.parse(event.data);}catch{return;}if(!p||typeof p!=='object'||Array.isArray(p))return;lastMessageAt=Date.now();
-   if(p.type==='welcome'){if(p.protocol!==ONLINE_PROTOCOL){session.error='联机版本已更新，请刷新网页';session.close();return;}stateFlow=p.stateFlow===true;clearTimeout(firstTimer);clearTimeout(socketTimer);firstTimer=socketTimer=null;attempt=0;disconnectSince=null;session.connection='connected';session.transportStage='connected';session.error='';session.room=p.room;firstResolve?.(session);firstResolve=firstReject=null;clearInterval(heartbeat);heartbeat=setInterval(maintain,1000);lastPingAt=Date.now();session.send({type:'ping',at:lastPingAt});if(desiredReady||readyAtDial)session.send({type:'ready',ready:desiredReady});}
+   if(p.type==='welcome'){if(p.protocol!==ONLINE_PROTOCOL){session.error='联机版本已更新，请刷新网页';session.close();return;}stateFlow=p.stateFlow===true;clearTimeout(firstTimer);clearTimeout(socketTimer);firstTimer=socketTimer=null;attempt=0;disconnectSince=null;session.connection='connected';session.transportStage='connected';session.error='';session.room=p.room;firstResolve?.(session);firstResolve=firstReject=null;clearInterval(heartbeat);heartbeat=setInterval(maintain,1000);lastPingAt=Date.now();session.send({type:'ping',at:lastPingAt});if(desiredReady||readyAtDial)sendReady();}
    if(p.type==='state'){
     if(p.room){
      session.room=p.room;

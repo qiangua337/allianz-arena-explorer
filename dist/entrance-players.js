@@ -19,6 +19,15 @@ import {samplePenaltyApproach} from './penalty-approach.js';
 
 const asset=name=>new URL('./assets/players/'+name,import.meta.url).href;
 const noActionOptions={};
+const yieldPlayerBatch=()=>new Promise(resolve=>setTimeout(resolve,0));
+
+function optionalFace(texturePromise){
+ let timer,expired=false;
+ return Promise.race([
+  texturePromise.then(texture=>{if(expired){texture.dispose();return null;}return texture;},()=>null),
+  new Promise(resolve=>{timer=setTimeout(()=>{expired=true;resolve(null);},2500);})
+ ]).finally(()=>clearTimeout(timer));
+}
 function actorGeometry(geometries,definition){
  const likeness=playerLikeness(definition);
  if(likeness)return geometries[likeness];
@@ -154,7 +163,7 @@ export function buildEntrancePlayers(scene,{mobile=false}={}){
   const loader=new THREE.TextureLoader(),loadTexture=name=>loader.loadAsync(asset(name));
   const [data,binary,light,dark,short02,eyes,brows,crest,motion,awayCrest,faceKane,faceMusiala]=await Promise.all([
    fetch(asset('footballer-960.json')).then(r=>{if(!r.ok)throw Error('Player manifest '+r.status);return r.json();}),fetch(asset('footballer-960.bin')).then(r=>{if(!r.ok)throw Error('Player mesh '+r.status);return r.arrayBuffer();}),loadTexture('skin-light.webp'),loadTexture('skin-dark.webp'),loadTexture('hair-short02.webp'),loadTexture('eyes.webp'),loadTexture('brows.webp'),new THREE.ImageLoader().loadAsync(new URL('./assets/fc-bayern.svg',import.meta.url).href),fetch(asset('walk-cycle.json')).then(r=>{if(!r.ok)throw Error('Motion '+r.status);return r.json();}),new THREE.ImageLoader().loadAsync(new URL('./assets/borussia-dortmund.svg',import.meta.url).href),
-   loadTexture('face-kane.webp').catch(()=>null),loadTexture('face-musiala.webp').catch(()=>null)
+   optionalFace(loadTexture('face-kane.webp')),optionalFace(loadTexture('face-musiala.webp'))
   ]);
   for(const t of[light,dark,short02,eyes,brows,faceKane,faceMusiala])if(t){t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;}
   const shadow=canvasTexture(64,64,c=>{const g=c.createRadialGradient(32,32,1,32,32,31);g.addColorStop(0,'rgba(0,0,0,.8)');g.addColorStop(.4,'rgba(0,0,0,.4)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,64,64);});
@@ -181,21 +190,32 @@ export function buildEntrancePlayers(scene,{mobile=false}={}){
   })().catch(error=>{loadingAssets=null;throw error;});
   return loadingAssets;
  }
- async function prepare(){if(loading)return loading;loading=(async()=>{
+ async function prepare({staged=false}={}){if(loading)return loading;loading=(async()=>{
   playerAssets=await loadPlayerAssets();
   const {data,motion,geometries,textures}=playerAssets;
   for(const key of ['short02','crop','short02Keeper','cropKeeper',...rosterCropStyles.map(style=>'crop-'+style)]){
    const geometry=geometries[key];
    geometry.userData.medium??=simplifySkinnedGeometry(geometry,.035);
    geometry.userData.low??=simplifySkinnedGeometry(geometry,.085);
+   if(staged)await yieldPlayerBatch();
   }
   for(const key of ['kane','musiala']){
    const geometry=geometries[key];
    geometry.userData.medium??=simplifySkinnedGeometry(geometry,.035,likenessMediumParts);
    geometry.userData.low??=simplifySkinnedGeometry(geometry,.105,likenessLowParts);
+   if(staged)await yieldPlayerBatch();
   }
   const starterSlots={home:0,away:0},benchSlots={home:0,away:0},clubs=matchClubs();
-  players=matchdayPeople.map(definition=>{const club=clubs[definition.team],d={...definition,club,kit:club?.kit,player:{...definition.player},slot:definition.role==='player'?starterSlots[definition.team]++:definition.role==='substitute'?benchSlots[definition.team]++:null},p=athlete(data,geometries,textures,d,motion,mobile?512:d.role==='player'?1024:512,true);p.geometry=p.body.geometry;root.add(p.group);return p;});
+  const prepared=[];
+  for(const definition of matchdayPeople){
+   const club=clubs[definition.team],d={...definition,club,kit:club?.kit,player:{...definition.player},slot:definition.role==='player'?starterSlots[definition.team]++:definition.role==='substitute'?benchSlots[definition.team]++:null};
+   const actor=athlete(data,geometries,textures,d,motion,mobile?512:d.role==='player'?1024:512,true);
+   actor.geometry=actor.body.geometry;
+   prepared.push(actor);
+   if(staged&&prepared.length%6===0)await yieldPlayerBatch();
+  }
+  for(const actor of prepared)root.add(actor.group);
+  players=prepared;
   root.userData.shadows=createActorContactShadows(root,players.length,textures.shadow);
   ready=true;return true;
  })().catch(error=>{loading=null;throw error;});return loading;}
