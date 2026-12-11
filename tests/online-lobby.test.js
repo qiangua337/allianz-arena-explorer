@@ -8,7 +8,7 @@ const invite=site+'/?place=pitch&experience=football&room='+code;
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
 function fixture(context,url=site,seat={}){
- const elements=new Map(),requests=[],sockets=[],entered=[],storage=new Map();
+ const elements=new Map(),requests=[],sockets=[],entered=[],storage=new Map(),warmed=[];
  const get=id=>{
   if(!elements.has(id)){
    const attributes=new Map();
@@ -60,13 +60,13 @@ function fixture(context,url=site,seat={}){
   requests.push([url,JSON.parse(options.body)]);
   return{ok:true,json:async()=>({code,team:'away',opponent:'madrid',token:'test-token',...seat})};
  };
- const lobby=buildOnlineLobby({getOptions:()=>({opponent:'madrid'}),onEnter:session=>entered.push(session)});
+ const lobby=buildOnlineLobby({getOptions:()=>({opponent:'madrid'}),onEnter:session=>entered.push(session),onPreparingMatch:()=>warmed.push(true)});
  context.after(()=>{
   lobby.reset();
   Object.assign(globalThis,{location:originalLocation,sessionStorage:originalStorage,history:originalHistory,
    WebSocket:originalSocket,fetch:originalFetch,document:originalDocument});
  });
- return{get,requests,sockets,entered,lobby,storage};
+ return{get,requests,sockets,entered,lobby,storage,warmed};
 }
 
 test('room entry accepts spaced codes and invite URLs without taking a token from the URL',()=>{
@@ -96,20 +96,21 @@ test('cancelling while the room HTTP response is pending restores the join form'
  assert.match(get('online-message').textContent,/已取消连接/);
 });
 
-test('retrying a guest seat after losing its HTTP response reuses the same private claim',async context=>{
+test('retrying a guest seat after losing both HTTP responses reuses the same private claim',async context=>{
  const {get,requests,sockets,storage,lobby}=fixture(context,invite);
  const fetchSeat=globalThis.fetch;
  const options=[];
  globalThis.fetch=async(url,request)=>{
   const body=JSON.parse(request.body);
   options.push(body);
-  if(options.length===1)throw Error('first response was lost');
+  if(options.length<=2)throw Error('room response was lost');
   return fetchSeat(url,request);
  };
  lobby.open();
  get('online-join-form').onsubmit({preventDefault(){}});
  await flush();
  assert.match(options[0].claim,/^[a-f0-9]{32}$/);
+ assert.deepEqual(options[0],options[1]);
  assert.equal(storage.get('arena-online-claim-'+code),options[0].claim);
  assert.match(get('online-message').textContent,/加入房间连接失败/);
  get('online-join-form').onsubmit({preventDefault(){}});
@@ -119,6 +120,19 @@ test('retrying a guest seat after losing its HTTP response reuses the same priva
  assert.equal(JSON.parse(storage.get('arena-online-'+code)).token,'test-token');
  assert.equal(new URL(location.href).searchParams.has('claim'),false);
  sockets[0].welcome();
+});
+
+test('the guest can clear an expired cached seat from the invitation',async context=>{
+ const {get,sockets,storage,lobby}=fixture(context,invite);
+ storage.set('arena-online-'+code,JSON.stringify({code,team:'away',token:'stale-token'}));
+ globalThis.fetch=async()=>({ok:false,status:410,json:async()=>({error:'房间已结束或过期'})});
+ lobby.open();
+ assert.equal(get('online-join').textContent,'返回房间');
+ get('online-join-form').onsubmit({preventDefault(){}});
+ await flush();
+ assert.equal(storage.has('arena-online-'+code),false);
+ assert.equal(sockets.length,0);
+ assert.equal(get('online-join').textContent,'加入房间');
 });
 
 test('a host who received a seat before a failed handshake can return without creating another room',async context=>{
@@ -155,6 +169,20 @@ test('a blocked clipboard exposes the same invite for manual copying',async cont
  assert.equal(field.selected,true);
  assert.equal(new URL(field.value).searchParams.get('room'),code);
  assert.match(messages[0],/手动复制/);
+});
+
+test('the invitation is visible immediately while a mobile clipboard prompt is pending',async context=>{
+ const previous=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+ context.after(()=>Object.defineProperty(globalThis,'navigator',previous));
+ const {get}=fixture(context);
+ const field=get('online-invite-link');field.hidden=true;
+ let succeed;
+ Object.defineProperty(globalThis,'navigator',{value:{clipboard:{writeText:()=>new Promise(resolve=>{succeed=resolve;})}},configurable:true});
+ const copy=copyOnlineInvite({code},field);
+ assert.equal(field.hidden,false);
+ assert.equal(new URL(field.value).searchParams.get('room'),code);
+ succeed();await copy;
+ assert.equal(field.hidden,true);
 });
 
 test('a pasted invite joins after confirmation and waits for the real-time socket before entering',async context=>{
@@ -290,4 +318,31 @@ test('a confirmed room waits for a disconnected friend and only enters while its
  get('match-dialog').open=true;
  lobby.open();
  assert.equal(entered.length,1);
+});
+
+test('authoritative team and confirmation updates unblock the lobby without separate acknowledgements',async context=>{
+ const {get,sockets,lobby,entered,warmed}=fixture(context,invite);
+ lobby.open();
+ get('online-join-form').onsubmit({preventDefault(){}});
+ await flush();
+ const initial=choiceRoom({clubs:{home:'arsenal',away:null}}),socket=sockets[0];
+ socket.welcome(false,initial);
+ await flush();
+ const pick=get('club-inter').onclick();
+ const selected={...initial,clubs:{home:'arsenal',away:'inter'}};
+ socket.updateRoom(selected);
+ await pick;
+ assert.match(get('online-away-label').textContent,/国米|国际米兰/);
+ assert.deepEqual(warmed,[true]);
+ const confirm=get('online-ready').onclick();
+ const ownConfirmed={...selected,confirmed:{home:false,away:true}};
+ socket.updateRoom(ownConfirmed);
+ await confirm;
+ assert.deepEqual(warmed,[true]);
+ assert.equal(entered.length,0);
+ socket.updateRoom({...ownConfirmed,seats:ownConfirmed.seats.map(seat=>({...seat,connected:seat.team==='away'}))});
+ assert.match(get('online-home-status').textContent,/暂时断线/);
+ socket.updateRoom({...ownConfirmed,confirmed:{home:true,away:true}});
+ assert.equal(entered.length,1);
+ assert.deepEqual(warmed,[true]);
 });

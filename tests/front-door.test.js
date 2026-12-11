@@ -16,6 +16,7 @@ test('the combined arena stylesheet preserves source order and is current',()=>{
 test('the browser has one startup module and defers the 3D engine until entry',()=>{
  const html=read('index.html'),bundle=read('arena-bootstrap.js');
  assert.match(html,/<script type="module" src="arena-bootstrap\.js\?v=\d+"/);
+ assert.equal(html.match(/rel="modulepreload" href="\.\/arena-bootstrap\.js\?(v=\d+)"/)?.[1],html.match(/src="arena-bootstrap\.js\?(v=\d+)"/)?.[1]);
  assert.match(bundle,/import\(["']\.\/arena-runtime\.js\?v=\d+["']\)/);
  assert.doesNotMatch(bundle,/WebGLRenderer|assets\/pbr\/|athlete-materials/);
  const runtime=read('arena-runtime.js');

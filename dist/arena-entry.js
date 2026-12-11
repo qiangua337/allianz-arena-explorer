@@ -19,6 +19,7 @@ const matchDialog=document.getElementById('match-dialog');
 const onlineStatus=document.getElementById('online-scene-status');
 const onlineRetry=document.getElementById('online-scene-retry');
 const inviteStartup=document.getElementById('invite-startup');
+const arenaRuntimeURL='./arena-runtime.js?v=12005';
 // Reload a partially constructed WebGL scene in a fresh document, returning
 // to the chosen activity. The retry belongs only to this history entry.
 const retry=history.state?.arenaRetry;
@@ -72,12 +73,22 @@ function prepareOnline(session){
  enter();
 }
 
+function warmOnlineScene(){
+ if(arena||loading||document.getElementById('arena-runtime-preload'))return;
+ const link=document.createElement('link');
+ link.id='arena-runtime-preload';
+ link.rel='modulepreload';
+ link.href=arenaRuntimeURL;
+ document.head.append(link);
+}
+
 function getOnlineLobby(){
  return lobbyPromise??=Promise.all([import('./online-lobby.js'),import('./football-teams.js')]).then(([{buildOnlineLobby},{loadMatchOptions}])=>{
   lobby=buildOnlineLobby({
    getOptions:()=>arena?.getMatchSettings()??loadMatchOptions(storage),
    onOpen:()=>{setMatchPanel('online');queueMicrotask(startPendingOnline);},
    onEnter:prepareOnline,
+   onPreparingMatch:warmOnlineScene,
    onRelease:releasePendingOnline
   });
   return lobby;
@@ -128,7 +139,11 @@ function enter(mode){
  body.dataset.startup='loading';
  actions.hidden=false;
  retryButton.hidden=true;
- loading=Promise.all([import('./arena-runtime.js?v=12004'),getOnlineLobby(),prepareArenaStyle()])
+ let sceneDeadline;
+ const dependencies=Promise.all([import('./arena-runtime.js?v=12005'),getOnlineLobby(),prepareArenaStyle()]);
+ loading=Promise.race([dependencies,new Promise((_,reject)=>{
+  sceneDeadline=setTimeout(()=>reject(Error('球场下载超时')),35000);
+ })]).finally(()=>clearTimeout(sceneDeadline))
   .then(([{startArena},sharedLobby])=>startArena({hub,initial,nightAtStart:night,sharedLobby}))
   .then(api=>{
    arena=api;
@@ -151,7 +166,7 @@ function enter(mode){
    status.textContent=error?.message?.startsWith('当前浏览器未能启用')?error.message:'场景加载失败。可以重新加载，或返回大厅。';
    actions.hidden=false;
    retryButton.hidden=false;
-   if(pendingOnline)showOnlineScene('球场暂未加载。房间仍可使用，可以重新加载后返回。',true);
+   if(pendingOnline)showOnlineScene(error?.message==='球场下载超时'?'球场下载超时，房间仍在，可以重新加载后返回。':'球场暂未加载。房间仍可使用，可以重新加载后返回。',true);
   });
 }
 

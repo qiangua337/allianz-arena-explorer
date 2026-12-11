@@ -80,6 +80,47 @@ test('an explicit create error and a cancelled create do not launch a second req
  assert.equal(calls,2);
 });
 
+test('a guest claim or an existing seat retries a lost room response with the same credentials',async()=>{
+ for(const options of [{claim:'b'.repeat(32)},{token:seat.token}]){
+  const bodies=[];
+  const result=await requestOnlineSeat(seat.code,options,async(_url,{body})=>{
+   bodies.push(JSON.parse(body));
+   if(bodies.length===1)return{ok:true,json:async()=>{throw Error('incomplete response');}};
+   return{ok:true,json:async()=>seat};
+  });
+  assert.equal(result,seat);
+  assert.deepEqual(bodies,[{...options,protocol:2},{...options,protocol:2}]);
+ }
+});
+
+test('a room endpoint cannot silently change the requested room or return the away seat on create',async()=>{
+ const fetchSeat=async()=>({ok:true,json:async()=>seat});
+ await assert.rejects(requestOnlineSeat('M4RT9J8K',{},fetchSeat),/有效的房间席位/);
+ await assert.rejects(requestOnlineSeat('',{},fetchSeat),/有效的房间席位/);
+});
+
+test('one session opens one socket and a foreground mobile tab wakes only a pending reconnect',async t=>{
+ t.mock.timers.enable({apis:['setTimeout','setInterval','Date']});
+ FakeSocket.instances=[];
+ const documentEvents=new EventTarget();
+ documentEvents.visibilityState='hidden';
+ const session=createOnlineSession(seat,{origin:'https://arena.example',WebSocketClass:FakeSocket,visibilityEvents:documentEvents});
+ try{
+  const ready=session.connect();
+  assert.equal(session.connect(),ready);
+  const first=FakeSocket.instances[0];
+  first.message({type:'welcome',protocol:2,room});await ready;
+  first.close(1006);
+  documentEvents.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(FakeSocket.instances.length,1);
+  documentEvents.visibilityState='visible';
+  documentEvents.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(FakeSocket.instances.length,2);
+  documentEvents.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(FakeSocket.instances.length,2);
+ }finally{session.close();}
+});
+
 test('first connection stays open for an additional handshake when the first try stalls',async t=>{
  t.mock.timers.enable({apis:['setTimeout','setInterval','Date']});
  FakeSocket.instances=[];
