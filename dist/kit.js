@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {clubCrestURLs} from './inline-club-crests.js';
 export {THREE};
 export const TAU=Math.PI*2;
 export const v=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -80,7 +81,8 @@ export class Batches{
 }
 let crestTexture,awayCrest;
 export async function loadBrandAssets(){
- const [image,away]=await Promise.all(['fc-bayern.svg','borussia-dortmund.svg'].map(name=>new THREE.ImageLoader().loadAsync(new URL('./assets/'+name,import.meta.url).href)));
+ const loader=new THREE.ImageLoader();
+ const [image,away]=await Promise.all(clubCrestURLs.map(url=>loader.loadAsync(url)));
  crestTexture=canvasTexture(1024,1024,ctx=>ctx.drawImage(image,0,0,1024,1024));
  crestTexture.name='Official FC Bayern crest';awayCrest=away;
 }

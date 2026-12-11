@@ -2,7 +2,7 @@ import {squadDefinition,teamSquad} from './football-squads.js';
 import {applyFootballAction} from './football-action-pose.js';
 import {rememberKickSupport} from './football-kick-pose.js';
 import {defaultHomeClub,matchClubs} from './football-teams.js';
-import {THREE,mat,canvasTexture} from './kit.js';
+import {THREE,mat,canvasTexture,getCrestImage} from './kit.js';
 import {matchdayPeople} from './matchday-roster.js';
 import {createFootballMotion,strikeFacing} from './football-motion.js';
 import {atlasGeometry,characterAtlas,drawJersey,drawBootTexture} from './football-appearance.js';
@@ -16,18 +16,13 @@ import {shapeFootballBody} from './football-body-profile.js';
 import {fitFootballKit} from './football-kit-fit.js';
 import {rosterHeadProfile,shapeRosterHead} from './football-roster-heads.js';
 import {samplePenaltyApproach} from './penalty-approach.js';
+import {withAssetDeadline} from './asset-deadline.js';
 
 const asset=name=>new URL('./assets/players/'+name,import.meta.url).href;
 const noActionOptions={};
 const yieldPlayerBatch=()=>new Promise(resolve=>setTimeout(resolve,0));
 
-function optionalFace(texturePromise){
- let timer,expired=false;
- return Promise.race([
-  texturePromise.then(texture=>{if(expired){texture.dispose();return null;}return texture;},()=>null),
-  new Promise(resolve=>{timer=setTimeout(()=>{expired=true;resolve(null);},2500);})
- ]).finally(()=>clearTimeout(timer));
-}
+const optionalFace=texture=>withAssetDeadline(texture,2500,late=>late.dispose()).catch(()=>null);
 function actorGeometry(geometries,definition){
  const likeness=playerLikeness(definition);
  if(likeness)return geometries[likeness];
@@ -161,8 +156,8 @@ export function buildEntrancePlayers(scene,{mobile=false}={}){
   if(loadingAssets)return loadingAssets;
   loadingAssets=(async()=>{
   const loader=new THREE.TextureLoader(),loadTexture=name=>loader.loadAsync(asset(name));
-  const [data,binary,light,dark,short02,eyes,brows,crest,motion,awayCrest,faceKane,faceMusiala]=await Promise.all([
-   fetch(asset('footballer-960.json')).then(r=>{if(!r.ok)throw Error('Player manifest '+r.status);return r.json();}),fetch(asset('footballer-960.bin')).then(r=>{if(!r.ok)throw Error('Player mesh '+r.status);return r.arrayBuffer();}),loadTexture('skin-light.webp'),loadTexture('skin-dark.webp'),loadTexture('hair-short02.webp'),loadTexture('eyes.webp'),loadTexture('brows.webp'),new THREE.ImageLoader().loadAsync(new URL('./assets/fc-bayern.svg',import.meta.url).href),fetch(asset('walk-cycle.json')).then(r=>{if(!r.ok)throw Error('Motion '+r.status);return r.json();}),new THREE.ImageLoader().loadAsync(new URL('./assets/borussia-dortmund.svg',import.meta.url).href),
+  const [data,binary,light,dark,short02,eyes,brows,motion,faceKane,faceMusiala]=await Promise.all([
+   fetch(asset('footballer-960.json')).then(r=>{if(!r.ok)throw Error('Player manifest '+r.status);return r.json();}),fetch(asset('footballer-960.bin')).then(r=>{if(!r.ok)throw Error('Player mesh '+r.status);return r.arrayBuffer();}),loadTexture('skin-light.webp'),loadTexture('skin-dark.webp'),loadTexture('hair-short02.webp'),loadTexture('eyes.webp'),loadTexture('brows.webp'),fetch(asset('walk-cycle.json')).then(r=>{if(!r.ok)throw Error('Motion '+r.status);return r.json();}),
    optionalFace(loadTexture('face-kane.webp')),optionalFace(loadTexture('face-musiala.webp'))
   ]);
   for(const t of[light,dark,short02,eyes,brows,faceKane,faceMusiala])if(t){t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;}
@@ -185,7 +180,7 @@ export function buildEntrancePlayers(scene,{mobile=false}={}){
   }
   for(const g of Object.values(raw))g.dispose();
   const flag=canvasTexture(64,64,c=>{c.fillStyle='#f3c431';c.fillRect(0,0,64,64);c.fillStyle='#eb622e';c.fillRect(0,0,32,32);c.fillRect(32,32,32,32);});
-  const textures={light,dark,short02,eyes,brows,crest,awayCrest,shadow,boot,flag,likenessFaces:{kane:faceKane,musiala:faceMusiala}};
+  const textures={light,dark,short02,eyes,brows,crest:getCrestImage('home'),awayCrest:getCrestImage('away'),shadow,boot,flag,likenessFaces:{kane:faceKane,musiala:faceMusiala}};
   return{data,motion,geometries,textures};
   })().catch(error=>{loadingAssets=null;throw error;});
   return loadingAssets;

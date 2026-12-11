@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {HDRLoader} from './vendor/HDRLoader.js';
+import {withAssetDeadline} from './asset-deadline.js';
 
 const textures=new Map();
 export const surfaceBundle={concrete:['normal','rough'],wood:['diff','normal','rough'],fabric:['normal','rough'],rubber:['normal','rough'],plaster:['normal','rough'],grass:['normal','rough']};
@@ -21,27 +22,37 @@ export function surfaceMaps(name,{channel=0,repeat=[1,1],strength=.2,albedo=fals
  if(result.normalMap)result.normalScale=new THREE.Vector2(strength,strength);
  if(result.normalMap)Object.assign(result,{bumpMap:null,bumpScale:0});return result;
 }
-export async function loadVisualAssets(renderer,{width=innerWidth,night=false,progress=()=>{}}={}){
+export async function loadVisualAssets(renderer,{width=innerWidth,night=false,progress=()=>{},startupWait=Infinity}={}){
  const manager=new THREE.LoadingManager(),loader=new THREE.TextureLoader(manager),hdr=new HDRLoader(manager),environments={},backgrounds={};let loaded=0;
  const entries=Object.entries(surfaceBundle).flatMap(([name,channels])=>channels.map(kind=>[name,kind]));
  const size=textureResolution(width),anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
  const total=entries.length+2,failed=[];const done=()=>progress(++loaded,total);
+ const deadline=performance.now()+startupWait;
+ const duringStartup=pending=>withAssetDeadline(pending,deadline-performance.now(),texture=>texture.dispose());
  const tasks=entries.map(async([name,kind])=>{
   const stem=name+'-'+kind,source=new URL('./assets/pbr/'+stem+'.jpg',import.meta.url).href;
+  let texture;
   try{
-   const texture=size===512
-    ?await loader.loadAsync(new URL('./assets/pbr/mobile/'+stem+'.webp',import.meta.url).href).catch(()=>loader.loadAsync(source))
-    :await loader.loadAsync(source);
-   if(texture.image.width>size&&typeof createImageBitmap==='function')texture.image=await createImageBitmap(texture.image,{resizeWidth:size,resizeHeight:size,resizeQuality:'high'});
+   texture=await duringStartup(size===512
+    ?loader.loadAsync(new URL('./assets/pbr/mobile/'+stem+'.webp',import.meta.url).href).catch(error=>{
+     if(performance.now()>=deadline)throw error;
+     return loader.loadAsync(source);
+    })
+    :loader.loadAsync(source));
+   if(texture.image.width>size&&typeof createImageBitmap==='function'){
+    const resize=createImageBitmap(texture.image,{resizeWidth:size,resizeHeight:size,resizeQuality:'high'});
+    texture.image=await withAssetDeadline(resize,deadline-performance.now(),late=>late.close());
+   }
    texture.colorSpace=kind==='diff'?THREE.SRGBColorSpace:THREE.NoColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.anisotropy=anisotropy;texture.needsUpdate=true;textures.set(stem,texture);
-  }catch{failed.push(name+'-'+kind);}finally{done();}
+  }catch{texture?.dispose();failed.push(name+'-'+kind);}finally{done();}
  });
  const timeName=isNight=>isNight?'night':'day';
  async function loadEnvironment(name,startupGenerator){
   const entry=name+'-hdr';
   let texture,generator=startupGenerator;
   try{
-   texture=await hdr.loadAsync(new URL('./assets/pbr/'+entry+'.hdr',import.meta.url).href);
+   const pending=hdr.loadAsync(new URL('./assets/pbr/'+entry+'.hdr',import.meta.url).href);
+   texture=await (startupGenerator?duringStartup(pending):pending);
    texture.mapping=THREE.EquirectangularReflectionMapping;
    generator??=new THREE.PMREMGenerator(renderer);
    environments[name]=generator.fromEquirectangular(texture).texture;

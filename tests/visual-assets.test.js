@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {registerHooks} from 'node:module';
+import {withAssetDeadline} from '../dist/asset-deadline.js';
 registerHooks({resolve(s,c,next){return s==='three'?{url:new URL('../dist/vendor/three.module.js',import.meta.url).href,shortCircuit:true}:next(s,c);}});
 const {THREE,mat,setMaterialEnvironment}=await import('../dist/kit.js');
 const {textureResolution,surfaceBundle,applySurfaceQuality}=await import('../dist/visual-assets.js');
@@ -55,4 +56,18 @@ test('guest wardrobe names and numbers exactly match the optional exhibition opp
 test('power-saving mode removes both detail maps and restores the same textures without rebuilding geometry',()=>{
  const root=new THREE.Group(),m=new THREE.MeshStandardMaterial(),normal=new THREE.Texture(),roughness=new THREE.Texture();m.normalMap=normal;m.roughnessMap=roughness;const mesh=new THREE.Mesh(new THREE.BoxGeometry(),m);root.add(mesh);const geometry=mesh.geometry;
  applySurfaceQuality(root,'low');assert.equal(m.normalMap,null);assert.equal(m.roughnessMap,null);applySurfaceQuality(root,'standard');assert.equal(m.normalMap,normal);assert.equal(m.roughnessMap,roughness);assert.equal(mesh.geometry,geometry);assert.equal(root.children.length,1);
+});
+test('an expired visual download releases late resources and does not replace the chosen fallback',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ let finish;
+ const disposed=[],fog={kind:'hdr'};
+ const pending=new Promise(resolve=>{finish=resolve;});
+ const result=withAssetDeadline(pending,6000,asset=>disposed.push(asset));
+ const deadline=assert.rejects(result,{name:'TimeoutError'});
+ t.mock.timers.tick(6001);
+ await deadline;
+ finish(fog);await Promise.resolve();
+ assert.deepEqual(disposed,[fog]);
+ assert.equal(await withAssetDeadline(Promise.resolve(fog),6000,asset=>disposed.push(asset)),fog);
+ assert.equal(disposed.length,1);
 });
