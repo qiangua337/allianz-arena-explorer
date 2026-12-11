@@ -93,7 +93,7 @@ export function movementInstruction(position,yaw,target,next,goal){
  else if(target.id==='pitch'&&next?.id==='pitchEdge'){action='穿过草坪前往参观通道';hint='南侧场边的开放通道通往接待大厅与正门。';}
  else if(target.id==='westField'&&next?.id==='pitch'){action='返回草坪';hint='走出球员通道，沿地线前往南侧的参观通道。';}
  else if(target.id==='lowerEntry'){const leaving=next?.id==='upper24';action=leaving?'返回公共大厅':'进入下层看台';hint=leaving?'沿北侧缓坡前往公共大厅，继续跟随地线。':'沿北侧缓坡进入看台，留意座椅之间的过道。';}
- else if(target.id==='upperThreshold'){const entering=next?.id==='upperThresholdFoot';action=entering?'进入上层看台':'返回上层连廊';hint=entering?'穿过门口，在台阶底部沿平台转弯。':'沿台阶上行，从门口回到连廊。';}
+ else if(target.id==='upperThreshold'){const entering=next?.id==='upperThresholdFoot';action=entering?'进入上层看台':'返回上层连廊';hint=entering?'门后是下行台阶。沿扶手下到平台，再转入座席过道。':'沿扶手上台阶，从门口回到连廊。';}
  else if(target.id==='upperThresholdFoot'){const entering=next?.id==='upperAisleEntry';action=entering?'下到看台入口平台':'沿平台前往连廊台阶';hint=entering?'到台阶底部后沿地线转入座席过道。':'沿地线走到台阶正前方，再上楼返回连廊。';}
  else if(target.id==='upperAisleEntry'){const leaving=next?.id==='upperThresholdFoot';action=leaving?'沿座席台阶上行':'前往座席过道';hint=leaving?'沿座席之间的台阶上行，在平台转向连廊入口。':'在平台转弯，沿座席之间的台阶下行。';}
  else if(target.id==='upperStands'&&position.y-target.y>1){action='沿台阶进入上层看台';hint='走到台阶后的座席过道。';}

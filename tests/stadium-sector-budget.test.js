@@ -13,7 +13,8 @@ const {createCrowdLayout}=await import('../dist/crowd-layout.js');
 const {accessStairs,ACCESS_BASE,ACCESS_TOP}=await import('../dist/access-layout.js');
 const {fitoutVolumes}=await import('../dist/room-volumes.js');
 const {buildWalkBuilding}=await import('../dist/walk-building.js');
-const {upperAislePoint,upperAisleEntry,upperThresholdFoot,upperTierThreshold,upperAisleTreadHeight}=await import('../dist/building-layout.js');
+const {upperAislePoint,upperAisleEntry,upperThresholdFoot,upperThresholdLanding,upperTierThreshold,upperAisleTreadHeight,inUpperSeatReveal}=await import('../dist/building-layout.js');
+const {floorHeight}=await import('../dist/navigation.js');
 const {distantSeatRuns}=await import('../dist/distant-seat-rows.js');
 const scene=new THREE.Scene(),stadium=buildStadium(scene),triangles=o=>(o.geometry.index?.count??o.geometry.attributes.position.count)/3;
 function meshes(root){const result=[];root.traverse(o=>{if(o.isMesh)result.push(o);});return result;}
@@ -223,7 +224,9 @@ test('upper entrance turns on a real tread with the selected aisle clear of seat
   const t=upperTierThreshold,x=t.x-(i+.5)*t.depth,y=t.top-(t.top-t.bottom)*(i+1)/t.steps;
   const hit=downward(building.root,{x,y,z:t.z},.06);
   assert.ok(hit&&Math.abs(hit.point.y-y)<.002,`upper connector tread ${i+1} is visibly supported`);
+  assert.ok(Math.abs(floorHeight(x,t.z,y+.16,{tiers:stadium.tiers})-hit.point.y)<.002,'the invisible seat deck cannot replace the visible stair tread');
  }
+ assert.ok(upperTierThreshold.bottom-upperThresholdLanding.y<=.24,'the bottom riser meets the landing at a normal step height');
  building.root.removeFromParent();
 });
 test('the real phone follow view submits fewer static-ring triangles without reducing geometry or losing visibility controls',()=>{
@@ -286,11 +289,14 @@ test('the open upper threshold keeps the bowl and detail seats while skipping co
   camera.position.set(102.12,41.17,-36.5);camera.rotation.set(pitch,yaw,0,'YXZ');check();
   assert.ok(stadium.groundsBehindUpperBowl&&stadium.bowl.visible&&lining.visible);
   assert.equal(stadium.circulation.root.visible,false);
-  assert.ok(chairs.every(o=>triangles(o)===2),'distant seats use the existing low-poly geometry');
+  const portalDetails=chairs.map(o=>triangles(o));
+  assert.ok(chairs.every(o=>triangles(o)===2||o.boundingBox.distanceToPoint(camera.position)<=8),'only neighbouring sectors use extra detail');
+  assert.ok(portalDetails.some(count=>count>2),'the seats beside the doorway keep distinct backs and bases');
   assert.ok(stadium.detailSeatCount>0,'near chair shells remain in the view');
   camera.rotation.set(pitch,yaw+.55,0,'YXZ');check();
   assert.ok(!stadium.groundsBehindUpperBowl&&stadium.circulation.root.visible,'turning toward the rim restores the ordinary backdrop in the same update');
-  assert.ok(chairs.some(o=>triangles(o)>2),'ordinary seat details resume');
+  assert.deepEqual(chairs.map(o=>triangles(o)),portalDetails,'pivoting at the stair mouth preserves the seat batch detail');
+  assert.ok(stadium.detailSeatCount>0,'near chair shells survive the pivot');
   camera.rotation.set(pitch,yaw,0,'YXZ');check(true);
   assert.ok(!stadium.groundsBehindUpperBowl&&stadium.circulation.root.visible,'high quality retains all scene layers');
   stadium.roof.visible=false;check();
@@ -298,6 +304,7 @@ test('the open upper threshold keeps the bowl and detail seats while skipping co
   stadium.roof.visible=true;check();assert.ok(stadium.groundsBehindUpperBowl);
   camera.position.set(100.4,40.6,-35.3);check();
   assert.ok(!stadium.groundsBehindUpperBowl&&stadium.circulation.root.visible,'the normal view resumes on leaving the connector landing');
+  assert.ok(chairs.some(o=>triangles(o)>2),'ordinary seat details resume beyond the stairs');
  }finally{
   stadium.roof.visible=true;
   if(width===undefined)delete globalThis.innerWidth;else globalThis.innerWidth=width;
@@ -519,7 +526,11 @@ test('walking sector detail stays exact on distance boundaries and avoids rechec
  const position=camera.position,originalDistance=position.distanceTo;let checks=0;
  position.distanceTo=function(v){if(nearby.some(o=>o.boundingSphere.center===v))checks++;return originalDistance.call(this,v);};
  try{
-  const triangleCount=(position,mesh)=>{const d=originalDistance.call(position,mesh.boundingSphere.center);return stadium.groundsBehindUpperBowl||d>100?2:d>32?4:12;};
+  const triangleCount=(position,mesh)=>{
+   if(inUpperSeatReveal(position))return mesh.boundingBox.distanceToPoint(position)<=8?4:2;
+   const d=originalDistance.call(position,mesh.boundingSphere.center);
+   return d>100?2:d>32?4:12;
+  };
   for(let i=0;i<201;i++){
    camera.position.set(106-i*.10,40-i*.022,-36.5+i*.016);camera.lookAt(0,10,0);stadium.update(camera,'walk');
    assert.equal(stadium.bowl.visible,true);

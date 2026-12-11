@@ -7,7 +7,6 @@ export const roomAt=position=>Object.entries(roomSpecs).find(([,s])=>Math.abs(po
 export const core={left:100,right:103,width:2.45,start:-8,front:-13,minX:98.45,maxX:104.55};
 export const coreLevels=[-2.9,12.2,23.6,40];
 export const seatingTiers=[{a:43,b:61,y:.7,rows:30,depth:.76,angle:24},{a:66,b:84,y:13.2,rows:24,depth:.76,angle:30},{a:85,b:103,y:27.1,rows:26,depth:.73,angle:34}];
-export const upperTierThreshold={x:102.75,z:-36.5,top:40,bottom:seatingTiers[2].y+24*seatingTiers[2].depth*Math.tan(seatingTiers[2].angle*Math.PI/180),steps:6,depth:.24,width:2.3};
 export const upperAisleIndex=47;
 const upperTier=seatingTiers[2],upperAisleAngle=upperAisleIndex/48*Math.PI*2;
 const upperRise=upperTier.depth*Math.tan(upperTier.angle*Math.PI/180);
@@ -15,7 +14,9 @@ const upperAisleRows=Array.from({length:upperTier.rows},(_,row)=>({
  ...perimeterPoint(upperTier.a+row*upperTier.depth+.25,upperTier.b+row*upperTier.depth+.25,upperAisleAngle,3.35),y:upperTier.y+row*upperRise
 }));
 export const upperAislePoint=row=>upperAisleRows[row];
-export const upperThresholdLanding={x0:100.93,x1:101.31,z0:-37.65,z1:-34.94,y:upperAislePoint(23).y};
+const upperLandingHeight=upperAislePoint(23).y;
+export const upperTierThreshold={x:102.75,z:-36.5,top:40,bottom:upperLandingHeight+.22,steps:6,depth:.24,width:2.3};
+export const upperThresholdLanding={x0:100.93,x1:101.31,z0:-37.65,z1:-34.94,y:upperLandingHeight};
 export const upperAisleEntry={x:101.2,y:upperThresholdLanding.y,z:-35.53};
 export const upperThresholdFoot={x:upperAisleEntry.x,y:upperThresholdLanding.y,z:upperTierThreshold.z};
 const inThresholdLanding=(x,z,padding=0)=>x>upperThresholdLanding.x0-padding&&x<upperThresholdLanding.x1+padding&&z>upperThresholdLanding.z0-padding&&z<upperThresholdLanding.z1+padding;
@@ -46,6 +47,11 @@ export const upperGalleryRooms={
  aisle:{minX:104.75,maxX:107.25,minZ:-37.75,maxZ:-14.25},
  bridge:{minX:102.75,maxX:107.25,minZ:-37.75,maxZ:-35.25}
 };
+export function inUpperSeatReveal({x,y,z}){
+ const {bridge}=upperGalleryRooms,landing=upperThresholdLanding;
+ return y>landing.y+.75&&y<upperTierThreshold.top+3.05&&
+  x>=landing.x0-.2&&x<bridge.maxX&&z>bridge.minZ&&z<landing.z1+.3;
+}
 const upperGallerySpans=Object.values(upperGalleryRooms);
 export function onUpperGalleryFloor({x,y,z}){
  return Math.abs(y-coreLevels.at(-1))<.35&&upperGallerySpans.some(room=>
@@ -87,8 +93,13 @@ export function inEnclosedStairAccess({x,y,z}){
   return t!==null&&(bridge.id!=='middleBridge'||t<.98);
  });
 }
+export function upperThresholdStairFloor(x,z){
+ const {x:mouth,z:center,steps,depth,width,top,bottom}=upperTierThreshold,along=mouth-x;
+ if(along<0||along>=steps*depth||Math.abs(z-center)>=width/2)return null;
+ return top-(top-bottom)*Math.min(steps,Math.floor(along/depth)+1)/steps;
+}
 export function buildingFloors(x,z){const out=[];if(serviceRoomAt({x,y:12.2,z}))out.push(12.2);
- const threshold=upperTierThreshold,along=threshold.x-x;if(along>=0&&along<threshold.steps*threshold.depth&&Math.abs(z-threshold.z)<threshold.width/2)out.push(threshold.top-(threshold.top-threshold.bottom)*Math.min(threshold.steps,Math.floor(along/threshold.depth)+1)/threshold.steps);
+ const threshold=upperThresholdStairFloor(x,z);if(threshold!==null)out.push(threshold);
  if(inThresholdLanding(x,z))out.push(upperThresholdLanding.y);
  for(const p of platforms)if(Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2+.01)out.push(p.y);
  for(const f of coreFlights){const a=(z-f.z)*f.dir;if(Math.abs(x-f.x)<f.width/2&&a>=-.01&&a<=f.run+.01)out.push(f.base+(f.top-f.base)*Math.min(f.steps,Math.max(1,Math.floor(a/.34)+1))/f.steps);}

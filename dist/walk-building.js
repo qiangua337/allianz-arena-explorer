@@ -47,16 +47,19 @@ export function buildWalkBuilding(scene){
  b.add(stairWidth,46.6,.18,101.5,20.1,10.1,concrete);colliders.push(orientedCollider(101.5,10.1,stairWidth,.18,-3.2,43.4));b.add(stairWidth,.18,23.6,101.5,43.4,-1.6,concrete);
  previous=-3.2;for(const y of coreLevels){frontSpan(previous,y);previous=y+3.25;}frontSpan(previous,43.4);
  for(const p of platforms.filter(p=>p.id.startsWith('turn'))){
-  const floor=Number(p.id.slice(4))+1;
-  const label=sign(root,`← 上楼 ${floor+1}F      ${floor}F 下楼 →`,4.8,.5,101.5,p.y+1.9,9.98,{bg:'#344b51',font:68});
-  label.rotation.y=Math.PI;
-  signFrame(4.8,.5,101.5,p.y+1.9,9.98,Math.PI);
+  const floor=Number(p.id.slice(4))+1,end=p.z+p.d/2;
+  // The direction plates sit on the guardrail at the real turning edge.
+  for(const [x,text,sub,color] of [[core.right,'← 上楼',`${floor+1}F · AUFWÄRTS`,'#8e263a'],[core.left,'下楼 →',`${floor}F · ABWÄRTS`,'#354e57']]){
+   const label=fittedSign(root,text,1.76,.42,x,p.y+.78,end-.057,{bg:color,sub,font:94});
+   label.rotation.y=Math.PI;
+   signFrame(1.76,.42,x,p.y+.78,end-.057,Math.PI);
+  }
   b.add(stairWidth-.2,.18,.035,101.5,p.y+.105,9.998,trim);
   b.add(stairWidth-.2,.055,.045,101.5,p.y+.28,9.98,red);
   b.add(3.18,.13,.22,101.5,p.y+3.13,9.92,trim);
   b.add(3.05,.025,.14,101.5,p.y+3.055,9.91,glow);
-  const light=new THREE.PointLight(0xffedda,55,17,2);
-  light.position.set(101.5,p.y+2.9,7.7);
+  const light=new THREE.PointLight(0xffedda,45,12,2);
+  light.position.set(101.5,p.y+2.7,p.z);
   root.add(light);
  }
  for(const bridge of bridges){const a=v(...bridge.a),c=v(...bridge.b),delta=c.clone().sub(a),length=delta.length(),yaw=Math.atan2(delta.x,delta.z),floor=box(root,bridge.width,.16,length,(a.x+c.x)/2,(a.y+c.y)/2-.08,(a.z+c.z)/2,tread);floor.rotation.set(-Math.atan2(delta.y,Math.hypot(delta.x,delta.z)),yaw,0,'YXZ');
@@ -81,6 +84,11 @@ export function buildWalkBuilding(scene){
    b.add(trimWidth,.18,trimDepth,x,y+.09,z,trim);
    b.add(w+.018,.045,d+.018,x,y+.209,z,red);
    b.add(trimWidth,.095,trimDepth,x,y+3.055,z,trim);
+   if(y===40){
+    // A wall-mounted bumper gives the long passage a readable datum.
+    b.add(trimWidth,.074,trimDepth,x,y+1.06,z,trim);
+    b.add(w+.042,.022,d+.042,x,y+1.103,z,metal);
+   }
    colliders.push(orientedCollider(x,z,w,d,y,y+3.14));
   }
   // Front opening narrows to the gallery width, with visible jambs.
@@ -105,15 +113,26 @@ export function buildWalkBuilding(scene){
   b.add(.145,2.35,.094,gateX,mouthY+1.175,z,trim);
   b.add(.026,1.65,.031,gateX+.081,mouthY+1.175,z,red);
  }
- for(const [side,text,sub,color] of [[1,'上层看台','OBERRANG · UPPER TIER','#a61b35'],[-1,'公共楼梯','TREPPENHAUS · STAIRS','#354e57']]){
-  const plate=fittedSign(root,text,mouthWidth,.53,gateX+side*.071,gateY,mouthZ,{bg:color,sub,font:92});
+ for(const [side,text,sub,color] of [[1,'上层看台 ↓','OBERRANG · UPPER TIER','#a61b35'],[-1,'公共楼梯','TREPPENHAUS · STAIRS','#354e57']]){
+  const plate=fittedSign(root,text,mouthWidth-.13,.46,gateX+side*.071,gateY,mouthZ,{bg:color,sub,font:88});
   plate.rotation.y=side*Math.PI/2;
  }
+ // The handrails show the falling grade from the gallery. Stop each one
+ // before the bottom corner so a visitor can turn onto the seat aisle.
+ const railEnd=mouthX-threshold.steps*threshold.depth+.43;
+ const railBottom=mouthY-(mouthY-threshold.bottom)*(mouthX-railEnd)/(threshold.steps*threshold.depth);
+ for(const side of [-1,1]){
+  const z=mouthZ+side*(mouthWidth/2+.065);
+  rail([railEnd,railBottom,z],[mouthX+.09,mouthY,z]);
+  b.add(.06,.97,.06,mouthX+.09,mouthY+.485,z,metal);
+ }
+ b.add(.23,.009,mouthWidth-.05,mouthX+.17,mouthY+.004,mouthZ,trim);
+ for(const offset of [-.075,.025,.10])b.add(.013,.007,mouthWidth-.11,mouthX+.17+offset,mouthY+.010,mouthZ,pale);
  for(let i=0;i<threshold.steps;i++){
   const y=threshold.top-(i+1)*(threshold.top-threshold.bottom)/threshold.steps,x=threshold.x-(i+.5)*threshold.depth,h=y-38.3;
   b.add(threshold.depth,h,threshold.width,x,38.3+h/2,threshold.z,tread);
   const end=i===0||i===threshold.steps-1;
-  b.add(end?.067:.035,.012,threshold.width-.08,x-threshold.depth*.35,y+.006,threshold.z,end?trim:pale);
+  b.add(end?.067:.043,.012,threshold.width-.08,x-threshold.depth*.35,y+.006,threshold.z,end?metal:pale);
  }
  const landing=upperThresholdLanding;
  b.add(landing.x1-landing.x0,.18,landing.z1-landing.z0,(landing.x0+landing.x1)/2,landing.y-.09,(landing.z0+landing.z1)/2,tread);

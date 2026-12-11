@@ -23,7 +23,7 @@ import {buildWalkBuilding} from './walk-building.js';
 import {buildLightBudget} from './performance.js';
 import {buildInteractions} from './interactions.js';
 import {tourNodes,tourGoals} from './tour-route.js';
-import {inCoreShaft} from './building-layout.js';
+import {inEnclosedStairAccess} from './building-layout.js';
 import * as THREE from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
 import {v,TAU,superpoint,seeded,loadBrandAssets,prepareMaterialLighting,setMaterialEnvironment} from './kit.js';
@@ -104,7 +104,7 @@ export async function startArena({hub, initial, nightAtStart, sharedLobby, onlin
  setExplorationMatchMode=suspendExplorationRoots([building.root,stadium.circulation.root]);
  setObscuredExploration=suspendExplorationRoots([interiors.root,serviceRooms.root]);
  setObscuredGrounds=suspendExplorationRoots([world.group]);
- freezeArchitecture(world.group,[world.rotor]);freezeArchitecture(stadium.root,[stadium.matchBall]);freezeArchitecture(stadium.circulation.root);freezeArchitecture(interiors.root);freezeArchitecture(building.root);destinationMenu=buildDestinationMenu({onDismiss:()=>setNavOpen(false)});buildHotspots();bindUI();setNavOpen(false);document.body.dataset.mode=mode;setDayNight(nightAtStart);applySurfaceQuality(scene,qualityMode);clock.time=performance.now();document.body.dataset.version='12.0.14';document.body.dataset.seats=stadium.seatCount;document.body.dataset.panels=stadium.panelCount;
+ freezeArchitecture(world.group,[world.rotor]);freezeArchitecture(stadium.root,[stadium.matchBall]);freezeArchitecture(stadium.circulation.root);freezeArchitecture(interiors.root);freezeArchitecture(building.root);destinationMenu=buildDestinationMenu({onDismiss:()=>setNavOpen(false)});buildHotspots();bindUI();setNavOpen(false);document.body.dataset.mode=mode;setDayNight(nightAtStart);applySurfaceQuality(scene,qualityMode);clock.time=performance.now();document.body.dataset.version='12.0.15';document.body.dataset.seats=stadium.seatCount;document.body.dataset.panels=stadium.panelCount;
  const placeId=initial.get('place'),requestedPlace=Object.hasOwn(places,placeId)||Object.hasOwn(tourGoals,placeId)?placeId:null,requestedTour=walkingTourFromSearch(initial);
  if(requestedTour||initial.get('view')==='walk'){
   const place=requestedPlace||requestedTour?.stops[0]||'arcade';
@@ -520,7 +520,8 @@ function render(timestamp){
    walkGuide.update(navigationPosition(),mode==='walk'?yaw:walker.yaw,renderDelta,mode,mode==='walk'?desiredEye:EYE_HEIGHT);
   }
   const privateEnclosed=!playing&&(Object.entries(roomSpecs).some(([key,s])=>key!=='lounge'&&inside(camera.position.x,camera.position.z,s)&&Math.abs(camera.position.y-s.y)<6)||(camera.position.x>-80&&camera.position.x<-66&&camera.position.z>-43&&camera.position.z<50&&camera.position.y<3)||!!serviceRoomAt({x:camera.position.x,y:camera.position.y-desiredEye,z:camera.position.z}));
-  const inPublicConcourse=!playing&&(((Math.abs(camera.position.x)/105)**2.8+(Math.abs(camera.position.z)/122)**2.8<1&&(Math.abs(camera.position.x)/85)**2.8+(Math.abs(camera.position.z)/103)**2.8>1&&camera.position.y>12.9&&camera.position.y<17.8)||(camera.position.y>-2&&camera.position.y<44&&inCoreShaft(camera.position.x,camera.position.z)));
+  const inPublicConcourse=!playing&&(Math.abs(camera.position.x)/105)**2.8+(Math.abs(camera.position.z)/122)**2.8<1&&(Math.abs(camera.position.x)/85)**2.8+(Math.abs(camera.position.z)/103)**2.8>1&&camera.position.y>12.9&&camera.position.y<17.8;
+  const inCoveredStairs=!playing&&mode==='walk'&&inEnclosedStairAccess({x:camera.position.x,y:walkFeet??camera.position.y-desiredEye,z:camera.position.z});
   stadium.root.visible=true;
   if(!playing){world.update(camera.position);updateArchitectureSectors(stadium.circulation.root,camera.position);stadium.circulation.update(camera.position,privateEnclosed);}
   stadium.update(camera,mode,qualityMode==='high',qualityMode==='low',playing,playing&&!matchday.training);
@@ -528,7 +529,7 @@ function render(timestamp){
   // Restore them on the same render as any real doorway comes into view.
   setObscuredExploration(playing||stadium.stairwellHidden);
   setObscuredGrounds(playing||stadium.stairwellHidden||stadium.groundsBehindUpperBowl);
-  const enclosed=privateEnclosed||inPublicConcourse||(camera.position.x>-70&&camera.position.x<-41&&Math.abs(camera.position.z)<2.5&&camera.position.y<3.5);
+  const enclosed=privateEnclosed||inPublicConcourse||inCoveredStairs||(camera.position.x>-70&&camera.position.x<-41&&Math.abs(camera.position.z)<2.5&&camera.position.y<3.5);
   const lightingChanging=updateSceneLighting({hemi,ambient,dayLight,arenaFill},lightingProfile({night,enclosed,position:camera.position}),renderDelta);
   const fixturesChanging=lightBudget.update(camera.position,renderDelta);
   const animated=lightingChanging||fixturesChanging||!!transition||tourOn||dragging||keys.size>0||movementPointers.size>0||interactions.isAnimating?.()||serviceRooms.isAnimating()||matchday?.isAnimating();

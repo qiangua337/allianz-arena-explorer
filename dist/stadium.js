@@ -14,7 +14,7 @@ import {enclosedPlayerPosition} from './player-area-layout.js';
 import {buildCirculation} from './circulation.js';
 import {accessStairs,ACCESS_BASE,ACCESS_TOP} from './access-layout.js';
 import {visitorPassage,bowlOpening} from './tour-route.js';
-import {tierEntryOpening,inCoreShaft,seatingTiers,upperAisleIndex,upperAislePoint,upperAisleSeatClearance,upperTierThreshold,upperThresholdLanding,upperGalleryRooms} from './building-layout.js';
+import {tierEntryOpening,inCoreShaft,seatingTiers,upperAisleIndex,upperAislePoint,upperAisleSeatClearance,upperTierThreshold,upperThresholdLanding,inUpperSeatReveal} from './building-layout.js';
 import {buildPitchSurface} from './pitch-surface.js';
 import {buildArenaScreens} from './arena-screens.js';
 import {finishedBox} from './finishes.js';
@@ -302,7 +302,8 @@ export function buildStadium(scene){
   const tunnel=position.x>-70&&position.x<-41&&Math.abs(position.z)<3.5&&position.y<3.5;
   const {curved,coarse}=seatingDetailLimits(high,low||revealing,playing,tunnel);
   const allowRows=mobileWalking&&!high&&!playing&&!filled;
-  const nextState=(high?1:0)|(filled?2:0)|(compact?4:0)|(!curved?8:0)|(allowRows?16:0);
+  const keepPortalChairs=revealing&&position.y>30&&!low&&allowRows;
+  const nextState=(high?1:0)|(filled?2:0)|(compact?4:0)|(!curved?8:0)|(allowRows?16:0)|(keepPortalChairs?32:0);
   if(seatState===nextState&&seatOrigin.distanceToSquared(position)<seatRangeSquared)return;
   seatState=nextState;seatOrigin.copy(position);
   let range=Infinity;
@@ -314,12 +315,12 @@ export function buildStadium(scene){
    // By the triangle inequality the viewer cannot cross any sector's LOD
    // boundary until moving at least this far from the last check.
    if(curved)range=Math.min(range,Math.abs(distance-coarse),Math.abs(distance-curved));
-   const geometry=!curved||distance>coarse?farSeat:distance>curved?coarseSeat:compact?compactSeat:seatGeom;
-   if(inst.geometry!==geometry)inst.geometry=geometry;
-   // Preserve individual moulded chairs and their near replacement shader
-   // anywhere the visitor can approach this sector, including around turns.
    const nearDistance=allowRows?inst.boundingBox.distanceToPoint(position):0;
-   if(allowRows&&geometry===farSeat)range=Math.min(range,Math.abs(nearDistance-8));
+   let geometry=!curved||distance>coarse?farSeat:distance>curved?coarseSeat:compact?compactSeat:seatGeom;
+   // The chairs next to the upper exit still need separate backs and bases.
+   if(keepPortalChairs&&nearDistance<=8)geometry=coarseSeat;
+   if(inst.geometry!==geometry)inst.geometry=geometry;
+   if(allowRows&&(geometry===farSeat||keepPortalChairs))range=Math.min(range,Math.abs(nearDistance-8));
    const bake=allowRows&&geometry===farSeat&&nearDistance>8;
    if(bake!==sector.baked){sector.baked=bake;if(bake)inst.layers.disable(0);else inst.layers.enable(0);}
   }
@@ -339,9 +340,7 @@ export function buildStadium(scene){
   const view=stadiumWalking?cameraFrustum(camera):null;
   stairwellHidden=mobileWalking&&stairwellOccluded(camera,view);
   circulation.setMobileView(stadiumWalking&&!stairwellHidden,view);
-  const {bridge}=upperGalleryRooms;
-  const revealing=stadiumWalking&&position.y>upperThresholdLanding.y+.75&&position.y<upperTierThreshold.top+3.05&&
-   position.x>=upperThresholdLanding.x0-.2&&position.x<bridge.maxX&&position.z>bridge.minZ&&position.z<upperThresholdLanding.z1+.3;
+  const revealing=stadiumWalking&&inUpperSeatReveal(position);
   groundsBehindUpperBowl=revealing&&!stairwellHidden&&roof.visible&&facesUpperBowl(camera);
   const showBowl=!stairwellHidden&&bowlIsVisible(position,mode,facesVisitorPortal(camera,view));
   const state=(walking?1:0)|(high?2:0)|(low?4:0)|(playing?8:0)|(small?16:0)|(filled?32:0)|(stairwellHidden?64:0)|(groundsBehindUpperBowl?128:0)|(showBowl?256:0)|(stadiumWalking?512:0)|(visitorReveal?1024:0);
@@ -387,7 +386,7 @@ export function buildStadium(scene){
   // Near moulded seats and the walkable treads still use the ordinary meshes.
   // Keep detailed chairs at the landing but use the distant seat silhouette
   // through the narrow opening and until the visitor clears the stair apron.
-  updateSeatSectors(position,high,low,playing,filled,compactWalk,groundsBehindUpperBowl||visitorReveal,stadiumWalking);
+  updateSeatSectors(position,high,low,playing,filled,compactWalk,revealing||visitorReveal,stadiumWalking);
   syncDistantRows();
  },night(n){
   bowlLighting.night(n);circulation.night(n);

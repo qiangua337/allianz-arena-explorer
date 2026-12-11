@@ -1,5 +1,5 @@
 import {pressFloorRise} from './facility-layout.js';
-import {buildingFloors,inCoreShaft,onBridge,bridges,platforms} from './building-layout.js';
+import {buildingFloors,inCoreShaft,onBridge,bridges,platforms,upperThresholdStairFloor} from './building-layout.js';
 import {accessAt,accessHeightAt,esplanadeHeight,ACCESS_BASE,ACCESS_TOP} from './access-layout.js';
 import {visitorFloor,inVisitorPassage} from './tour-route.js';
 import {serviceRoomAt} from './service-layout.js';
@@ -47,7 +47,9 @@ export function floorHeight(x,z,feetY,{tiers=emptyTiers,rooms=emptyRooms}={}){
   if(Math.abs(feetY-s.y)<1.2)roomFloor=true;
  }
  if(ACCESS_TOP<=limit&&!roomFloor&&!inCoreShaft(x,z)&&within(x,z,105,122,2.8)&&!within(x,z,85,103,2.8)&&(!stair||stair.along>stair.stair.run-.45))consider(ACCESS_TOP);
- if(!inCoreShaft(x,z,.15))for(const tier of tiers){
+ // The visible upper portal replaces the intersecting curved seat deck.
+ const onPortalStep=feetY>37&&upperThresholdStairFloor(x,z)!==null;
+ if(!onPortalStep&&!inCoreShaft(x,z,.15))for(const tier of tiers){
   if(tier.y>limit||passageFloor!==null&&tier.y<1)continue;
   const depth=tier.rows*tier.depth;
   if(within(x,z,tier.a+depth,tier.b+depth,3.35)&&!within(x,z,tier.a,tier.b,3.35)){
