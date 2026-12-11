@@ -81,8 +81,10 @@ test('the bowl light fill preserves authored shaders and switches day/night with
  assert.equal(called,1);
  assert.ok(seats.vertexShader.includes('custom motion'));
  assert.ok(seats.vertexShader.indexOf('dot(mvPosition.xyz')>seats.vertexShader.indexOf('#include <project_vertex>'),'tier lighting follows instance-transformed height');
- assert.ok(seats.fragmentShader.includes('vec3(vArenaSpill)'));
- assert.ok(!field.vertexShader.includes('vArenaSpill'),'the field retains even illumination');
+ assert.ok(seats.fragmentShader.includes('vArenaSpill * vec3(1.08, 1.02, 0.96)'));
+ assert.ok(!field.vertexShader.includes('vArenaSpill'),'the pitch does not inherit seating-height attenuation');
+ assert.match(field.fragmentShader,/fieldOffset = \(vMapUv - 0\.5\) \* 2\.0/);
+ assert.match(field.fragmentShader,/smoothstep\(0\.10, 1\.45, dot\(fieldOffset, fieldOffset\)\)/);
  assert.ok(field.fragmentShader.includes('arenaFacing * vec3(2.06, 2.13, 2.25)'));
  assert.notEqual(keys[0],keys[1],'field and stand shader programs cannot collide');
  assert.equal(seats.uniforms.arenaFloodFill,field.uniforms.arenaFloodFill);

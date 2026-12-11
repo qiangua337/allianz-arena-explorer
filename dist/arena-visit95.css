@@ -1,7 +1,7 @@
 /* Startup and venue navigation share the arena's neutral palette. */
 .loading {
-  background: #111012;
-  color: #f6f1e9;
+  background: radial-gradient(ellipse at 50% 39%, #2d202b, transparent 53%), #0e141d;
+  color: var(--arena-ink);
   text-align: center;
   padding: 20px;
 }
@@ -15,7 +15,7 @@
   font: 800 clamp(25px, 5vw, 42px)/1.2 var(--ui-font);
   margin: 12px 0 5px;
 }
-.loading p { color: #c6bfb7; font-size: 13px }
+.loading p { color: var(--arena-muted); font-size: 14px; min-height: 1.5em }
 .loading-arena, .loading-arena i { border-color: #f3768e90 }
 .load-track { width: min(245px, 64vw); height: 3px; background: #ffffff21 }
 .load-track span { background: #e03a59 }

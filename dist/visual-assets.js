@@ -33,8 +33,13 @@ export async function loadVisualAssets(renderer,{width=innerWidth,night=false,pr
   const stem=name+'-'+kind,source=new URL('./assets/pbr/'+stem+'.jpg',import.meta.url).href;
   let texture;
   try{
+   const mobileSource=new URL('./assets/pbr/mobile/'+stem+'.webp',import.meta.url);
+   // These normal maps keep their resolution with reduced channel precision
+   // and lossless WebP encoding.
+   // The revision gives existing visitors a fresh URL despite cached originals.
+   if(['fabric-normal','plaster-normal','grass-normal'].includes(stem))mobileSource.searchParams.set('v','2');
    texture=await duringStartup(size===512
-    ?loader.loadAsync(new URL('./assets/pbr/mobile/'+stem+'.webp',import.meta.url).href).catch(error=>{
+    ?loader.loadAsync(mobileSource.href).catch(error=>{
      if(performance.now()>=deadline)throw error;
      return loader.loadAsync(source);
     })
@@ -51,7 +56,14 @@ export async function loadVisualAssets(renderer,{width=innerWidth,night=false,pr
   const entry=name+'-hdr';
   let texture,generator=startupGenerator;
   try{
-   const pending=hdr.loadAsync(new URL('./assets/pbr/'+entry+'.hdr',import.meta.url).href);
+   const fullURL=new URL('./assets/pbr/'+entry+'.hdr',import.meta.url).href;
+   // Phones use the same linear radiance at a smaller reflection resolution.
+   const pending=size===512
+    ?hdr.loadAsync(new URL('./assets/pbr/mobile/'+entry+'.hdr',import.meta.url).href).catch(error=>{
+     if(startupGenerator&&performance.now()>=deadline)throw error;
+     return hdr.loadAsync(fullURL);
+    })
+    :hdr.loadAsync(fullURL);
    texture=await (startupGenerator?duringStartup(pending):pending);
    texture.mapping=THREE.EquirectangularReflectionMapping;
    generator??=new THREE.PMREMGenerator(renderer);

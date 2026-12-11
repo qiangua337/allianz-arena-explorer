@@ -28,8 +28,8 @@
     },
     "fabric-normal.jpg": {
       "file": "fabric-normal.webp",
-      "bytes": 506010,
-      "md5": "9aa0b9aac0095d9dc75065cc6a42e8e9"
+      "bytes": 322938,
+      "md5": "bce73f4e8931a1594c35bd34744e67dc"
     },
     "fabric-rough.jpg": {
       "file": "fabric-rough.webp",
@@ -48,8 +48,8 @@
     },
     "plaster-normal.jpg": {
       "file": "plaster-normal.webp",
-      "bytes": 374616,
-      "md5": "e136614032b878795a67155a8a9f084b"
+      "bytes": 185844,
+      "md5": "82b8ca2c329ed372f79c7f7c7e15f540"
     },
     "plaster-rough.jpg": {
       "file": "plaster-rough.webp",
@@ -58,13 +58,36 @@
     },
     "grass-normal.jpg": {
       "file": "grass-normal.webp",
-      "bytes": 529666,
-      "md5": "d423794a951f50c2c9a476160999ffe0"
+      "bytes": 334912,
+      "md5": "3ce7c66f7703b32d66efceb27a7a371d"
     },
     "grass-rough.jpg": {
       "file": "grass-rough.webp",
       "bytes": 1234,
       "md5": "5c5566f38e9b3c195f21cf4e09d63df0"
+    }
+  },
+  "environments": {
+    "day-hdr.hdr": {
+      "file": "day-hdr.hdr",
+      "width": 256,
+      "height": 128,
+      "bytes": 79834,
+      "md5": "216237baf0955a18aa149608b7a94f20"
+    },
+    "night-hdr.hdr": {
+      "file": "night-hdr.hdr",
+      "width": 256,
+      "height": 128,
+      "bytes": 93703,
+      "md5": "c384f29eb8975e31bcd1ed4c051c33d9"
+    },
+    "indoor-hdr.hdr": {
+      "file": "indoor-hdr.hdr",
+      "width": 256,
+      "height": 128,
+      "bytes": 100536,
+      "md5": "d1704a9913d1122e6150e7efea9c7cef"
     }
   }
 }

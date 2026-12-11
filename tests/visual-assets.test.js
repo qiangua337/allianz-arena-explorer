@@ -6,6 +6,7 @@ import {registerHooks} from 'node:module';
 import {withAssetDeadline} from '../dist/asset-deadline.js';
 registerHooks({resolve(s,c,next){return s==='three'?{url:new URL('../dist/vendor/three.module.js',import.meta.url).href,shortCircuit:true}:next(s,c);}});
 const {THREE,mat,setMaterialEnvironment}=await import('../dist/kit.js');
+const {HDRLoader}=await import('../dist/vendor/HDRLoader.js');
 const {textureResolution,surfaceBundle,applySurfaceQuality}=await import('../dist/visual-assets.js');
 const {applyArchitecturalUV}=await import('../dist/surface-finishes.js');
 const {fitoutVolumes,insideFitout,fitoutShaderCuts}=await import('../dist/room-volumes.js');
@@ -35,6 +36,27 @@ test('mobile surface maps cover every material channel and ship at less than one
   after+=entry.bytes;
  }
  assert.ok(after<before/3);
+});
+test('mobile HDR maps keep the original lighting energy with a smaller transfer',()=>{
+ const directory=new URL('../dist/assets/pbr/',import.meta.url);
+ const compact=JSON.parse(readFileSync(new URL('mobile/manifest.json',directory)));
+ const loader=new HDRLoader().setDataType(THREE.FloatType);
+ const decode=file=>loader.parse(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength));
+ const energy=({data})=>{
+  let total=0;
+  for(let i=0;i<data.length;i+=4)total+=data[i]+data[i+1]+data[i+2];
+  return total/(data.length/4);
+ };
+ for(const name of ['day','night','indoor']){
+  const source=readFileSync(new URL(name+'-hdr.hdr',directory));
+  const entry=compact.environments[name+'-hdr.hdr'],file=readFileSync(new URL('mobile/'+entry.file,directory));
+  const map=decode(file);
+  assert.equal(file.length,entry.bytes);
+  assert.equal(createHash('md5').update(file).digest('hex'),entry.md5);
+  assert.deepEqual([map.width,map.height],[256,128]);
+  assert.ok(file.length<source.length*.15);
+  assert.ok(Math.abs(energy(map)/energy(decode(source))-1)<.01);
+ }
 });
 test('real roughness and normal maps receive metre UVs even with no colour texture',()=>{
  const material=new THREE.MeshStandardMaterial(),normal=new THREE.Texture();normal.channel=1;material.normalMap=normal;const group=new THREE.Group(),g=new THREE.BoxGeometry(3,2,1),mesh=new THREE.Mesh(g,material);mesh.position.set(20,2,-7);group.add(mesh);applyArchitecturalUV(group);assert.equal(g.attributes.uv1.count,g.attributes.position.count);assert.ok([...g.attributes.uv1.array].some(n=>n>=18));

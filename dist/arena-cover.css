@@ -273,10 +273,11 @@ body[data-startup=error] .load-track { display: none }
   padding-inline: 14px;
   border: 1px solid currentColor;
   border-radius: 6px;
-  color: #28353a;
+  color: var(--arena-ink);
+  border-color: var(--arena-boundary);
+  background: var(--arena-chrome);
   font-size: 13px;
 }
 body[data-startup=loading] #load-home {
-  border-color: #293c4960;
-  background: #fff5;
+  background: var(--arena-raised);
 }
