@@ -44,6 +44,24 @@ export function landscapePathGeometry(points,width,elevation){
  return coloredSurface(position,color,index);
 }
 
+// The service loop is a flat, eight-metre carriageway. Paint its edge
+// lines and gravel shoulders into the road so distant views do not shimmer.
+export function serviceLoopGeometry(){
+ const position=[],color=[],index=[],segments=144;
+ const profile=[[-4.5,1.6],[-4,2.7],[-3.93,1.12],[-3.57,1.12],[-3.54,10],[-3.39,10],[-3.36,1.12],
+  [3.36,1.12],[3.39,10],[3.54,10],[3.57,1.12],[3.93,1.12],[4,2.7],[4.5,1.6]];
+ for(let row=0;row<=segments;row++){
+  const angle=row/segments*TAU;
+  for(const [column,[offset,tint]] of profile.entries()){
+   const p=superpoint(157+offset,180+offset,angle,2.8);
+   position.push(p.x,-11.68,p.z);
+   color.push(tint,tint,tint);
+   addStripIndices(index,row,column,profile.length);
+  }
+ }
+ return coloredSurface(position,color,index);
+}
+
 const landingSections=[[161,51],[170,53],[182,54],[190,53],[196,43],[203,21],[213,9.5],[222,6.8]];
 const arrivalGrade=(z,elevation)=>elevation(z)+.08;
 
@@ -100,14 +118,21 @@ export function buildSouthPromenade(root,elevation,stone){
   const divisions=Math.ceil((endZ-startZ)/1.25);
   for(let i=section===1?0:1;i<=divisions;i++,row++){
    const t=i/divisions,z=THREE.MathUtils.lerp(startZ,endZ,t),width=THREE.MathUtils.lerp(startWidth,endWidth,t*t*(3-2*t));
-   const canopyShade=1-.20*Math.max(0,1-Math.abs(z-178)/9);
+   // A broad umbra under the roof with a soft transition at each edge.
+   const canopyShade=.64+.36*THREE.MathUtils.smoothstep(Math.abs(z-178),4,9);
    const lane=Math.min(6.4,width*.83);
-   const bands=[[-width,.81],[-width+.19,.93],[-lane-.18,.95],[-lane,.82],[-lane+.17,1.065],[lane-.17,1.065],[lane,.82],[lane+.18,.95],[width-.19,.93],[width,.81]];
-   for(const [column,[x,tint]] of bands.entries()){
+   // Flush stone borders line up with the central pair of ticket readers.
+   // Tint the paving itself so stripes neither float nor flicker on the slope.
+   const edge=[[2.63,1.06],[2.65,1.42],[2.70,1.42],[2.72,.41],[2.88,.41],[2.90,1.01],
+    [lane-.17,1.01],[lane,.82],[lane+.18,.95],[width-.19,.93],[width,.81]];
+   const columns=edge.length*2;
+   for(let column=0;column<columns;column++){
+    const left=column<edge.length,[offset,tint]=edge[left?edge.length-column-1:column-edge.length];
+    const x=left?-offset:offset;
     landing.push(x,arrivalGrade(z,elevation),z);
     const brightness=tint*canopyShade;
     landingColors.push(brightness,brightness,brightness);
-    addStripIndices(landingIndices,row,column,bands.length);
+    addStripIndices(landingIndices,row,column,columns);
    }
   }
  }
@@ -162,7 +187,7 @@ export function buildNightGroundSpill(root,lampPositions){
  // Soft pools under the canopy fixtures share the facade spill's draw.
  const first=points.length/3;
  const across=[[-9,0],[-6,.25],[-3,.8],[3,.8],[6,.25],[9,0]];
- const along=[[171,0],[174,.38],[177,.54],[180,.72],[182,.55],[184,.26],[187,0]];
+ const along=[[169,0],[172,.32],[174.3,.80],[177.8,.37],[181.4,.83],[184,.37],[187,0]];
  for(const [bay,x] of [-40,-20,0,20,40].entries()){
   for(const [row,[z,intensity]] of along.entries())for(const [column,[offset,falloff]] of across.entries()){
    points.push(x+offset,arrivalGrade(z,esplanadeHeight)+.027,z);

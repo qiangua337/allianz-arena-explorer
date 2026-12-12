@@ -76,23 +76,40 @@ export function addClubAward(display,kind,{silver,gold,dark,gem}){
 }
 export function buildTrophyGallery(g,{dark}){
  const silver=mat(0xdce2e5,{metalness:.96,roughness:.28,envMapIntensity:.82}),gold=mat(0xe7bd61,{metalness:.96,roughness:.30,envMapIntensity:.85}),bronze=mat(0x9c8053,{metalness:.8,roughness:.38}),gem=mat(0x214d3e,{metalness:.3,roughness:.17}),glass=mat(0xe0e7e4,{transparent:true,opacity:.04,roughness:.17,depthWrite:false,envMapIntensity:.3});
- const caseMap=canvasTexture(128,256,c=>{const gradient=c.createLinearGradient(0,0,128,0);gradient.addColorStop(0,'#a8aeaa');gradient.addColorStop(.38,'#d8dcd4');gradient.addColorStop(.65,'#d0d5cd');gradient.addColorStop(1,'#a2aaa5');c.fillStyle=gradient;c.fillRect(0,0,128,256);}),caseMaterial=mat(0xf0f0e6,{map:caseMap,metalness:.12,roughness:.58,envMapIntensity:.24}),frame=mat(0x87928e,{metalness:.66,roughness:.40});
- const displayTop=mat(0xe6e3d9,{roughness:.62,metalness:.08,envMapIntensity:.2});
+ const caseMap=canvasTexture(128,256,c=>{
+  const gradient=c.createLinearGradient(0,0,128,0);
+  gradient.addColorStop(0,'#424954');gradient.addColorStop(.44,'#383f48');gradient.addColorStop(1,'#282e37');
+  c.fillStyle=gradient;c.fillRect(0,0,128,256);
+  const brushed=c.createLinearGradient(0,0,0,256);
+  brushed.addColorStop(0,'#0a1019b0');brushed.addColorStop(.1,'#fbecd912');
+  brushed.addColorStop(.78,'#24304200');brushed.addColorStop(1,'#0c141bb0');
+  c.fillStyle=brushed;c.fillRect(0,0,128,256);
+ });
+ const caseMaterial=mat(0xffffff,{map:caseMap,metalness:.25,roughness:.49,envMapIntensity:.22});
+ const frame=mat(0x87928e,{metalness:.66,roughness:.40});
+ const displayTop=mat(0x343337,{roughness:.62,metalness:.08,envMapIntensity:.2});
+ const warmStrip=new THREE.MeshBasicMaterial({color:0xf1d6ac,toneMapped:false});
  const b=new Batches(g);sign(g,'FC BAYERN MUSEUM',9.5,.55,0,3.15,-12.28,{font:95,h:160,fg:'#e9eceb'});sign(g,'VIA TRIUMPHALIS · 荣耀之路',8,.32,0,2.57,-12.26,{font:70,h:128,fg:'#e4e0d4'});sign(g,'8 CLUB EXHIBITS   /   10 INDIVIDUAL COLLECTIONS',8,.20,0,2.13,-12.25,{font:60,h:128,fg:'#a69c87'});
- for(const[hIndex,h]of honours.entries()){
+ for(const h of honours){
   const{x,z}=h;finishedBox(g,1.7,1.22,1.7,x,.61,z,caseMaterial,.018);b.add(1.74,.035,1.74,x,1.24,z,frame);b.add(1.60,.015,1.60,x,1.26,z,displayTop);b.add(1.74,.07,1.74,x,.035,z,frame);
   // Four separate glass sides, leaving a clear, undoubled view through each case.
   for(const side of[-1,1]){box(g,1.68,1.25,.008,x,1.9,z+side*.849,glass);box(g,.008,1.25,1.68,x+side*.849,1.9,z,glass);}
   const display=new THREE.Group();display.position.set(x,1.295,z);display.rotation.y=x<0?Math.PI/2:-Math.PI/2;g.add(display);
   addClubAward(display,h.kind,{silver,gold,dark,gem});
-  sign(g,h.year,1.42,.31,x,.57,z+.861,{font:112,w:512,h:160,fg:'#27343a'});sign(g,h.city,1.4,.12,x,.25,z+.862,{font:50,w:512,h:128,fg:'#34474f'});const aisleLabel=sign(g,h.year,1.42,.31,x+(x<0?.861:-.861),.57,z,{font:112,w:512,h:160,fg:'#27343a'});aisleLabel.rotation.y=x<0?Math.PI/2:-Math.PI/2;
-  const plaque=sign(g,h.opponent,1.42,.13,x+(x<0?.862:-.862),.27,z,{font:74,w:512,h:128,fg:'#34474f'});plaque.rotation.y=x<0?Math.PI/2:-Math.PI/2;const title=sign(g,'球队荣誉 · '+h.year,1.48,.14,x+(x<0?.863:-.863),1.06,z,{font:145,fg:'#27343a'});title.rotation.y=x<0?Math.PI/2:-Math.PI/2;
+  b.add(1.716,.012,1.716,x,1.209,z,warmStrip);
+  b.add(1.71,.025,1.71,x,.085,z,bronze);
+  for(const yaw of [0,x<0?Math.PI/2:-Math.PI/2,Math.PI]){
+   const faceX=x+Math.sin(yaw)*.864,faceZ=z+Math.cos(yaw)*.864;
+   const caption=h.kind==='europe'?h.opponent+'  ·  '+h.score:h.score;
+   const label=sign(g,h.year,1.54,.61,faceX,.712,faceZ,{font:144,w:768,h:256,sub:h.city,fg:'#f1d6a2'});
+   const result=sign(g,caption,1.49,.16,faceX,.267,faceZ,{font:148,w:768,h:256,fg:'#f2f3f5'});
+   label.rotation.y=result.rotation.y=yaw;
+  }
  }
  const mural=mesh(new THREE.PlaneGeometry(11.28,3.76),new THREE.MeshBasicMaterial({map:historyWallTexture(),toneMapped:false}),g,0,2.34,12.24);
  mural.rotation.y=Math.PI;
  finishedBox(g,11.45,3.92,.10,0,2.34,12.31,bronze,.025);
  // Suspended lighting tracks align with the two rows of club trophy cases.
- const warmStrip=new THREE.MeshBasicMaterial({color:0xf1d6ac,toneMapped:false});
  for(const x of [-3.7,3.7]){
   b.add(.20,.11,19.6,x,4.28,0,dark);
   for(const z of [-8.8,0,8.8])b.add(.06,.15,.06,x,4.40,z,dark);

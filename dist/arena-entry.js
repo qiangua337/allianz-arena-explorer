@@ -119,6 +119,10 @@ function prepareArenaStyle(){
  ]).then(loaded=>{if(!loaded)throw Error('场馆样式下载失败或超时');}).finally(()=>clearTimeout(timer));
 }
 
+function isWalkMode(mode){
+ return mode==='explore'||mode==='guided'||mode==='guided-pitch';
+}
+
 function enter(mode){
  if(mode)pendingMode=mode;
  if(arena){
@@ -137,6 +141,7 @@ function enter(mode){
  status.textContent=history.state?.arenaVisitRetried?'网络较慢，正在重新下载场馆…':'正在下载场馆与三维引擎…';
  preloadArenaModules();
  preloadMobileLighting(night);
+ let openedVisit;
  let sceneDeadline;
  const dependencies=Promise.all([import(arenaModules[0]).catch(cause=>{throw new Error('场馆脚本或三维引擎下载失败',{cause});}),getOnlineLobby(),prepareArenaStyle()]);
  loading=Promise.race([dependencies,new Promise((_,reject)=>{
@@ -145,12 +150,20 @@ function enter(mode){
   .then(([{startArena},sharedLobby])=>{
    const onlineStart=!!pendingOnline;
    const visitorStart=!onlineStart&&!initial.has('experience')&&(
-    ['explore','guided','guided-pitch'].includes(pendingMode)||!pendingMode&&(initial.has('place')||initial.has('view')||initial.has('tour'))
+    isWalkMode(pendingMode)||!pendingMode&&(initial.has('place')||initial.has('view')||initial.has('tour'))
    );
-   return startArena({hub,initial,nightAtStart:night,sharedLobby,onlineStart,visitorStart});
+   // A visitor can change their mind or return to the cover during downloads.
+   // Resolve the opening camera only once the scene is ready to draw.
+   const openVisit=api=>{
+    if(hub.active||pendingOnline||!isWalkMode(pendingMode))return;
+    openedVisit=pendingMode;
+    api.enter(openedVisit);
+   };
+   return startArena({hub,initial,nightAtStart:night,sharedLobby,onlineStart,visitorStart,openVisit});
   })
   .then(api=>{
    arena=api;
+   if(openedVisit===pendingMode)pendingMode=undefined;
    const applied=arena.getSettings();
    if(applied.quality!==preferences.quality)arena.setQuality(preferences.quality);
    if(applied.night!==night)arena.setEnvironment(night);

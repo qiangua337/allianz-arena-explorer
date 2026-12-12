@@ -3,6 +3,8 @@
   max-height: min(440px, calc(100dvh - 150px));
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding-top: 62px;
   padding: 12px;
   color: var(--arena-ink);
   background: var(--arena-chrome);
@@ -19,11 +21,18 @@
   gap: 8px;
   margin: 0;
 }
+#arena-map-panel .map-header {
+  position: sticky;
+  top: -12px;
+  padding-block: 6px;
+  margin-top: -6px;
+  background: var(--arena-chrome);
+}
 #arena-map-panel .map-header strong { color: #f5f0e9; font-size: 15px; font-weight: 800 }
 #arena-map-panel .map-header small {
   display: block;
   margin-top: 3px;
-  font-size: 10px;
+  font-size: 11px;
   color: #c0cbd1;
 }
 #arena-map-panel .map-layer-row { margin-block: 6px 8px; font-size: 12px }
@@ -36,7 +45,7 @@
 #map-floor { min-height: 38px; max-width: 78%; padding: 5px 8px; color-scheme: dark; font-size: 12px }
 #map-close { flex: none; width: 40px; height: 40px; font-size: 19px }
 #arena-map-panel canvas { display: block; width: 100%; height: auto; margin-inline: auto }
-#arena-map-panel .map-legend { display: flex; color: #c0cbd1; font-size: 10px; gap: 7px; margin-top: 6px }
+#arena-map-panel .map-legend { display: flex; color: #c0cbd1; font-size: 11px; gap: 7px; margin-top: 6px }
 #map-places:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -46,25 +55,51 @@
 #map-places button { min-height: 38px; padding: 4px 5px; font-size: 12px; overflow-wrap: anywhere }
 #map-places button[aria-current=true] { color: #fff2cb; border-color: #e9bf74; background: #3a352a }
 #map-floor:focus-visible, #map-close:focus-visible, #map-places button:focus-visible { outline: 2px solid #edc876; outline-offset: -2px }
-@media (max-width: 760px) {
-  #arena-map-panel { width: min(262px, calc(100vw - 24px)); max-height: calc(100dvh - 185px) }
-  body[data-mode=walk] #arena-map-panel {
-    bottom: calc(var(--visit-bottom, 8px) + var(--visit-guide-clearance, 68px) + 10px);
-    max-height: calc(100dvh - var(--visit-bottom, 8px) - var(--visit-guide-clearance, 68px) - 90px);
-  }
+@media (max-width: 760px), (max-width: 1024px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
   #map-floor, #map-close, #map-places button { min-height: 44px }
-  body:has(#arena-map-panel:not([hidden])) :is(#movement, #interact, #walk-prompt, #tour-arrival) {
+  #map-close { width: 44px }
+  body:not(.game-active):has(#arena-map-panel:not([hidden])) :is(#movement, #interact, #walk-prompt, #tour-arrival, .environment.expanded) {
     visibility: hidden;
     pointer-events: none;
   }
 }
-@media (orientation: landscape) and (max-height: 500px) {
-  #arena-map-panel, body[data-mode=walk] #arena-map-panel {
-    top: max(62px, calc(env(safe-area-inset-top, 0px) + 58px));
-    bottom: auto;
-    max-height: calc(100dvh - max(62px, calc(env(safe-area-inset-top, 0px) + 58px)) - 14px);
-    width: min(260px, 43vw);
+@media (max-width: 1024px) and (orientation: portrait) {
+  #arena-map-panel {
+    --map-top: calc(var(--visit-tools-top, 110px) + 52px);
+    --map-bottom: calc(var(--visit-bottom) + var(--visit-guide-clearance) + 8px);
+    right: var(--visit-right);
+    bottom: var(--map-bottom);
+    width: min(288px, calc(100vw - var(--visit-left) - var(--visit-right)));
+    max-height: min(520px, calc(100dvh - var(--map-top) - var(--map-bottom)));
   }
-  #arena-map-panel canvas { width: min(100%, 170px) }
-  body:has(#arena-map-panel:not([hidden])) .environment { visibility: hidden; pointer-events: none }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #arena-map-panel {
+    --map-top: max(62px, calc(env(safe-area-inset-top, 0px) + 58px));
+    top: var(--map-top);
+    right: var(--visit-right, 12px);
+    bottom: auto;
+    max-height: calc(100dvh - var(--map-top) - var(--visit-bottom, 12px));
+    width: min(490px, calc(100vw - var(--visit-left, 12px) - var(--visit-right, 12px) - 108px));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-areas: 'heading heading' 'plan floor' 'plan places' 'legend places';
+    grid-template-rows: auto auto 1fr auto;
+    column-gap: 12px;
+  }
+  #arena-map-panel .map-header { grid-area: heading }
+  #arena-map-panel .map-layer-row { grid-area: floor; margin: 0 }
+  #arena-map-panel canvas { grid-area: plan; align-self: center }
+  #arena-map-panel .map-legend { grid-area: legend }
+  #map-places {
+    grid-area: places;
+    overflow-y: auto;
+    align-content: start;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  body:not(.game-active):has(#arena-map-panel:not([hidden])) :is(.environment, #tour-overview, #walk-guide) {
+    visibility: hidden;
+    pointer-events: none;
+  }
 }

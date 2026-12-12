@@ -119,24 +119,45 @@
 #prematch-options { display: contents; }
 #opponent-picker > summary {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  min-height: 58px;
-  padding: 6px 10px;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 8px;
+  min-height: 94px;
+  padding: 12px 8px 8px;
   border: 1px solid var(--rule);
   border-radius: 7px;
-  background: var(--panel);
+  background: linear-gradient(125deg, #501b2e, #1a212b 48%, #121921 80%);
   color: var(--ink);
   cursor: pointer;
   list-style: none;
 }
 #opponent-picker > summary::-webkit-details-marker { display: none; }
 #opponent-picker[open] > summary { margin-bottom: 10px; }
-#opponent-picker .fixture-choice { display: grid; gap: 2px; }
-#opponent-picker .fixture-choice small { color: var(--muted); font-size: 12px; }
-#opponent-picker .fixture-choice strong { font-size: 16px; line-height: 1.35; }
+#opponent-picker .fixture-side {
+  display: grid;
+  grid-template-rows: 40px auto;
+  justify-items: center;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+#opponent-picker .fixture-bayern {
+  width: 40px;
+  height: 40px;
+  background: url("assets/fc-bayern.svg") center/contain no-repeat;
+}
+#opponent-picker .fixture-divider {
+  align-self: center;
+  text-align: center;
+  font: 600 21px/1 var(--sport-font);
+  color: var(--muted);
+}
 #opponent-picker .fixture-edit {
+  grid-column: 1 / -1;
+  justify-self: center;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -655,6 +676,14 @@
 }
 
 @media (max-width: 440px) {
+  #opponent-picker > summary {
+    grid-template-columns: minmax(0, 1fr) 25px minmax(0, 1fr);
+    padding: 8px 5px;
+    gap: 5px;
+  }
+  #opponent-picker .fixture-side { font-size: 13px; grid-template-rows: 34px auto }
+  #opponent-picker .fixture-bayern { width: 33px; height: 33px }
+  #opponent-picker #setup-opponent-kit { width: 27px; height: 33px }
   #match-dialog {
     --match-gap: 10px;
     width: calc(100vw - 14px);

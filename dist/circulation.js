@@ -9,6 +9,51 @@ import {ACCESS_BASE,ACCESS_TOP,accessStairs,perimeterFrames,perimeterPoint,perim
 import {visitorPassage,visitorWallOpening} from './tour-route.js';
 import {arcadeInnerPoint,playerPublicOpening} from './player-area-layout.js';
 
+// The shelf backs share the sign texture. Drawing the small items once per
+// shop type keeps them readable without hundreds of individual box meshes.
+function drawShelfBack(c,kind){
+ const back=c.createLinearGradient(0,0,0,128);
+ back.addColorStop(0,'#9b9690');back.addColorStop(.08,'#484a4a');
+ back.addColorStop(.65,'#2a333a');back.addColorStop(1,'#141e27');
+ c.fillStyle=back;c.fillRect(0,0,512,128);
+ for(let i=0;i<6;i++){
+  const x=i*85+1;
+  c.fillStyle='#141d22';c.fillRect(x,0,3,128);
+  c.fillStyle='#fff5d9';c.fillRect(x+8,3,70,2);
+  if(kind==='FAN SHOP'){
+   const light=i%3===1;
+   c.save();c.translate(x+44,17);
+   c.fillStyle=light?'#e6e6e1':'#b21632';
+   c.beginPath();c.moveTo(-10,0);c.lineTo(-20,3);c.lineTo(-32,20);
+   c.lineTo(-20,27);c.lineTo(-18,23);c.lineTo(-18,58);c.lineTo(18,58);
+   c.lineTo(18,23);c.lineTo(20,27);c.lineTo(32,20);c.lineTo(20,3);c.lineTo(10,0);
+   c.quadraticCurveTo(0,11,-10,0);c.fill();
+   c.fillStyle=light?'#982435':'#ffeae6';c.textAlign='center';
+   c.font='bold 24px Arial';c.fillText([9,10,6,7,1,42][i],0,38);
+   c.restore();
+   for(let pile=0;pile<3;pile++){
+    c.fillStyle=pile===1?'#ebded8':'#ae1c32';c.fillRect(x+18,94+pile*6,50,5);
+   }
+  }else if(kind==='GETRÄNKE'){
+   for(let row=0;row<3;row++)for(let bottle=0;bottle<5;bottle++){
+    const left=x+9+bottle*14,top=10+row*40;
+    c.fillStyle=['#627e89','#865430','#526f55'][i%3];
+    c.fillRect(left,top+8,10,21);c.fillRect(left+3,top,4,10);
+    c.fillStyle='#e9e2d2';c.fillRect(left,top+13,10,9);c.fillRect(left+2,top,6,2);
+    c.fillStyle='#ffffff70';c.fillRect(left+1,top+9,1,18);
+   }
+  }else{
+   c.fillStyle=i%2?'#e4ded3':'#892038';c.fillRect(x+15,17,57,70);
+   c.fillStyle=i%2?'#314350':'#f4eae2';c.font='bold 10px Arial';c.textAlign='center';
+   c.fillText(kind==='ARENA TOUR'?'TOUR':'INFO',x+43,37);
+   c.strokeStyle=c.fillStyle;c.lineWidth=2;
+   c.beginPath();c.ellipse(x+43,56,19,11,0,0,TAU);c.stroke();
+   c.strokeRect(x+34,52,18,8);
+   for(let row=0;row<4;row++)c.fillRect(x+22,95+row*5,42,3);
+  }
+ }
+}
+
 // One shared sign atlas and instanced architectural parts keep the pedestrian
 // level detailed without adding a separate draw call for every door or label.
 class SignAtlas{
@@ -25,6 +70,16 @@ class SignAtlas{
    const index=this.cells.size;if(index>=this.capacity)throw Error('Wayfinding atlas capacity exceeded');
    cell={x:index%this.columns*512,y:Math.floor(index/this.columns)*128};this.cells.set(key,cell);
    const c=this.ctx;c.save();c.translate(cell.x,cell.y);c.fillStyle=bg;c.fillRect(0,0,512,128);
+   if(style==='shelf')drawShelfBack(c,title);
+   else this.drawLabel(c,title,sub,w,h,style,accent,fg);
+   c.restore();
+  }
+  const g=new THREE.PlaneGeometry(w,h),uv=g.attributes.uv;
+  for(let i=0;i<uv.count;i++){const u=uv.getX(i),vv=uv.getY(i);uv.setXY(i,(cell.x+1+u*510)/this.canvas.width,1-(cell.y+1+(1-vv)*126)/this.canvas.height);}
+  const matrix=new THREE.Matrix4().compose(v(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt,yaw,0,'YXZ')),v(1,1,1));g.applyMatrix4(matrix);
+  if(!this.parts.has(parent))this.parts.set(parent,[]);this.parts.get(parent).push(g);
+ }
+ drawLabel(c,title,sub,w,h,style,accent,fg){
    c.fillStyle=accent;c.fillRect(0,0,8,128);const scale=(512/128)/(w/h);
    c.translate(262,0);c.scale(scale,1);c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';
    const maxWidth=464/scale;
@@ -35,12 +90,6 @@ class SignAtlas{
     for(let j=0;j<8;j++){const t=j/8*TAU;c.fillStyle=j===2?'#daac47':'#3b7061';c.beginPath();c.arc(cx+Math.cos(t)*r,cy+Math.sin(t)*r*.77,3,0,TAU);c.fill();}
     c.textAlign='left';c.fillStyle='#344b55';c.font='700 9px Arial';const tx=maxWidth*.12;c.fillText('EINGÄNGE',tx,49);c.fillText('WC / SERVICE',tx,70);c.fillText('TRIBÜNEN',tx,91);c.font='8px Arial';c.fillText('SÜD ↓  ·  NORD ↑',tx,110);
    }else{let size=sub?64:79;c.font=`700 ${size}px Arial, sans-serif`;if(c.measureText(title).width>maxWidth){size*=maxWidth/c.measureText(title).width;c.font=`700 ${size}px Arial, sans-serif`;}c.fillText(title,0,sub?48:66);if(sub){c.fillStyle=fg==='#f3f0e9'?'#d5dcdd':fg;c.font='500 27px Arial, sans-serif';c.fillText(sub,0,101,maxWidth);}}
-   c.restore();
-  }
-  const g=new THREE.PlaneGeometry(w,h),uv=g.attributes.uv;
-  for(let i=0;i<uv.count;i++){const u=uv.getX(i),vv=uv.getY(i);uv.setXY(i,(cell.x+1+u*510)/this.canvas.width,1-(cell.y+1+(1-vv)*126)/this.canvas.height);}
-  const matrix=new THREE.Matrix4().compose(v(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt,yaw,0,'YXZ')),v(1,1,1));g.applyMatrix4(matrix);
-  if(!this.parts.has(parent))this.parts.set(parent,[]);this.parts.get(parent).push(g);
  }
  finish(parent){const gs=this.parts.get(parent);if(gs?.length){const signMesh=mesh(mergeGeometry(gs),this.material,parent);signMesh.name='Batched architectural wayfinding';this.parts.delete(parent);}this.texture.needsUpdate=true;}
 }
@@ -184,8 +233,18 @@ export function buildCirculation(parent){
    }else{
     solid(frame,w-1,1.12,.9,0,.56,-2.45,kind==='FAN SHOP'?red:wood);solid(frame,w-.8,.1,1.1,0,1.17,-2.47,pale);
     solid(frame,1.0,.55,.08,-1.3,1.55,-2.25,dark);solid(frame,.12,.32,.25,-1.3,1.25,-2.25,metal);
-    for(let shelf=0;shelf<3;shelf++){solid(frame,w-1,.07,.5,0,.8+shelf*.83,-.8,metal);for(let j=0;j<7;j++)solid(frame,.38,.4,.32,-w/2+1+j*(w-2)/7,1.04+shelf*.83,-.8,j%3===0?red:j%3===1?pale:wood);}
-    const menu=placement(frame,0,-.99);atlas.add(root,kind==='GETRÄNKE'?'KAFFEE · BREZN':'SERVUS!','INFORMATION & SERVICE',w*.7,1.0,menu.x,ACCESS_BASE+3.8,menu.z,frame.yaw+Math.PI,{bg:'#e0dfd2',fg:'#31414a',accent:'#a81732'});
+    const display=placement(frame,0,-.66);
+    atlas.add(root,kind,'',w-1,2.48,display.x,ACCESS_BASE+2.12,display.z,frame.yaw+Math.PI,{style:'shelf'});
+    const rails=kind==='GETRÄNKE'?[.88,1.65,2.45]:[.88,1.65];
+    for(const y of rails)solid(frame,w-1,.065,.51,0,y,-.87,metal);
+    solid(frame,w-1,.08,.54,0,3.38,-.87,dark);
+    solid(frame,w-1.2,.025,.14,0,3.33,-1.05,glow);
+    solid(frame,w-1.05,.13,.05,0,.09,-2.91,edge);
+    for(const x of [-.33,-.17,0,.17,.33])solid(frame,.022,.97,.025,x*w,.64,-2.91,edge);
+    const menu=placement(frame,0,-.99);
+    const [title,sub]=kind==='GETRÄNKE'?['GETRÄNKE','KAFFEE  ·  WASSER  ·  SOFTDRINKS']:
+     kind==='FAN SHOP'?['FAN SHOP','TRIKOTS  ·  SCHALS  ·  CAPS']:[kind,'ALLIANZ ARENA  ·  MÜNCHEN'];
+    atlas.add(root,title,sub,w-1,.9,menu.x,ACCESS_BASE+3.89,menu.z,frame.yaw+Math.PI,{bg:'#202f39',fg:'#fff3df',accent:'#cb2640'});
     collision(frame,w-.8,1.1,0,-2.47,ACCESS_BASE,ACCESS_BASE+1.25);
    }
    for(const side of[-1,1]){solid(frame,.08,5.5,.1,side*(half-.13),2.75,-.2,metal);}

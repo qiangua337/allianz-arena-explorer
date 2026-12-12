@@ -246,7 +246,7 @@ test('LED seconds update only the clock texture while fixture and goal artwork s
   labels.length=0;s.elapsed=1;screens.setMatchScore(s);
   assert.equal(material.map,live);
   assert.deepEqual(versions(),[initial[0],initial[1]+1,initial[2]]);
-  assert.deepEqual(labels,[['EXHIBITION · 02:59',256,42,512]]);
+  assert.deepEqual(labels,[['体验赛 · 02:59',256,42,512]]);
   labels.length=0;s.score.home=1;screens.setMatchScore(s);
   assert.deepEqual(versions(),[initial[0],initial[1]+1,initial[2]+1]);
   assert.deepEqual(labels,[['1 : 0',336,159,672]]);
@@ -255,10 +255,23 @@ test('LED seconds update only the clock texture while fixture and goal artwork s
   screens.setMatchday(true);screens.setMatchScore(s);
   assert.ok(overlays.every(label=>label.visible));assert.equal(material.map,live);
   assert.deepEqual(versions(),[initial[0],initial[1]+1,initial[2]+1]);
-  const selected=createFootballSimulation({homeClub:'arsenal',opponent:'barcelona'}).state;
+  const selected=createFootballSimulation({homeClub:'arsenal',opponent:'barcelona',rules:{mode:'cup'}}).state;
+  selected.elapsed=1;
   labels.length=0;screens.setMatchScore(selected);
   assert.ok(labels.some(([text])=>text==='ARSENAL × FC BARCELONA'));
+  assert.ok(labels.some(([text])=>text==='上半场 · 00:30'));
   assert.ok(!labels.some(([text])=>text.includes('BAYERN')));
+  selected.phase='interval';selected.competition.next=2;
+  selected.elapsed=selected.competition.regulationDuration/2;
+  labels.length=0;screens.setMatchScore(selected);
+  assert.equal(labels[0][0],'中场休息 · 45:00');
+  selected.phase='playing';selected.competition.period=2;
+  labels.length=0;screens.setMatchScore(selected);
+  assert.equal(labels[0][0],'下半场 · 45:00');
+  selected.phase='penalties';selected.competition.stage='shootout';
+  selected.competition.shootout={home:[true,false],away:[true,true]};
+  labels.length=0;screens.setMatchScore(selected);
+  assert.equal(labels[0][0],'点球大战 · 1 – 2');
  }finally{delete context.fillText;}
 });
 test('real jog and sprint skins stay finite and above the pitch through acceleration and turning',()=>{

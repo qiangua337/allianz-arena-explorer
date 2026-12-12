@@ -33,6 +33,30 @@ export function foldedSeatGeometry(){
  geometry.computeVertexNormals();
  return geometry;
 }
+// Bake the deep fold where the pan meets the back. The crease, rim and
+// tapered shoulders remain legible on unshadowed, four-triangle seats.
+export function midDistanceSeatGeometry(){
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute([
+  -.215,.24,-.20, .215,.24,-.20, -.194,.225,.175, .194,.225,.175,
+  -.196,.26,.16, .196,.26,.16, -.211,.75,.218, .211,.75,.218
+ ],3));
+ geometry.setIndex([0,2,1,1,2,3,4,6,5,5,6,7]);
+ geometry.computeVertexNormals();
+ return geometry;
+}
+export function shadeSeatShell(geometry){
+ const positions=geometry.getAttribute('position');
+ const colors=new Float32Array(positions.count*3);
+ for(let i=0;i<positions.count;i++){
+  const y=positions.getY(i),z=positions.getZ(i);
+  const tone=y>.26?.62+.47*THREE.MathUtils.smoothstep(y,.26,.75):
+   .55+.48*THREE.MathUtils.smoothstep(-z,-.175,.20);
+  colors.fill(tone,3*i,3*i+3);
+ }
+ geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+ return geometry;
+}
 export function detailedSeatGeometry(steps=6){
  const shell=seatShellGeometry(steps),parts=[];for(const[w,h,d,x,y,z]of[[.34,.025,.12,0,-.17,.13],[.06,.38,.06,0,.025,.13],[.38,.035,.055,0,.19,.13],[.028,.2,.03,-.18,.34,.20],[.028,.2,.03,.18,.34,.20]])parts.push(new THREE.BoxGeometry(w,h,d).translate(x,y,z));
  return{shell,frame:mergeGeometry(parts)};
@@ -62,6 +86,8 @@ function distanceSquaredToSeat(seat,position){return(seat.x-position.x)**2+(seat
 export function buildNearSeatDetails(root,seats,baseMaterial){
  const geometry=detailedSeatGeometry(),compactShell=seatShellGeometry(3),plastic=new THREE.InstancedMesh(geometry.shell,mat(0xffffff,{roughness:.45,metalness:.04,envMapIntensity:.18,side:THREE.DoubleSide}),384),frame=new THREE.InstancedMesh(geometry.frame,mat(0x394048,{metalness:.48,roughness:.48}),384),focus={value:new THREE.Vector3()},radius={value:0},index=createSeatIndex(seats),dummy=new THREE.Object3D(),color=new THREE.Color();
  plastic.setColorAt(0,new THREE.Color(0xffffff));plastic.receiveShadow=frame.receiveShadow=true;plastic.name='Nearby moulded seating shells';frame.name='Nearby seat mounting frames';root.add(plastic,frame);plastic.count=frame.count=0;plastic.visible=frame.visible=false;const before=baseMaterial.onBeforeCompile,key=baseMaterial.customProgramCacheKey();
+ shadeSeatShell(geometry.shell);shadeSeatShell(compactShell);
+ plastic.material.vertexColors=true;
  const dynamicBuffers=[plastic.instanceMatrix,frame.instanceMatrix,plastic.instanceColor];
  for(const buffer of dynamicBuffers)buffer.setUsage(THREE.DynamicDrawUsage);
  // A translated near-seat patch fits the query sphere plus one seat at any yaw.

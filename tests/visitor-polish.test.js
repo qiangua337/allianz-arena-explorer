@@ -9,12 +9,38 @@ const {walkingTours,createWalkingTour,routeSummary}=await import('../dist/walk-t
 const {createWalkCheckpoint,safeCheckpointFloor}=await import('../dist/walk-checkpoint.js');
 const {floorHeight}=await import('../dist/navigation.js');
 const {loadVisitorSettings,saveVisitorSettings,qualityProfile}=await import('../dist/visitor-settings.js');
-const {smoothWalkInput}=await import('../dist/walk-smoothing.js');
+const {smoothWalkInput,stairCameraFloor}=await import('../dist/walk-smoothing.js');
 const {walkMotionSeconds,walkSpeed}=await import('../dist/walk-motion.js');
 const {tourGoals}=await import('../dist/tour-route.js');
 const {createWalkFrameRate}=await import('../dist/walk-frame-rate.js');
 const {createFramePacer,WALK_FRAME_SLACK}=await import('../dist/frame-pacing.js');
-const {inEnclosedStairAccess,upperAisleEntry}=await import('../dist/building-layout.js');
+const {inEnclosedStairAccess,upperAisleEntry,upperTierThreshold,coreFlights}=await import('../dist/building-layout.js');
+
+test('camera rises smoothly past each riser on the public stair and upper exit in both directions',()=>{
+ for(const f of coreFlights){
+  for(const direction of [1,-1]){
+   let last=direction===1?f.base:f.top;
+   for(let i=0;i<=f.steps*4;i++){
+    const t=direction===1?i/(f.steps*4):1-i/(f.steps*4);
+    const z=f.z+f.dir*f.run*t;
+    const feet=floorHeight(f.x,z,last);
+    const height=stairCameraFloor(f.x,z,feet);
+    assert.ok(Math.abs(height-last)<.055,f.id);
+    last=height;
+   }
+  }
+ }
+ const {x,z,top,steps,depth}=upperTierThreshold;
+ let previous=top;
+ for(let i=0;i<=steps*4;i++){
+  const at=x-i*depth/4;
+  const feet=floorHeight(at,z,previous);
+  const height=stairCameraFloor(at,z,feet);
+  assert.ok(Math.abs(height-previous)<.071);
+  previous=height;
+ }
+ assert.equal(stairCameraFloor(x,z,12.2),12.2,'other levels keep their own height');
+});
 
 test('sector batching preserves every triangle, secondary UVs and indexed vertex reuse',()=>{
  const geometry=new THREE.TorusGeometry(110,2,8,128);geometry.rotateX(Math.PI/2);geometry.setAttribute('uv1',geometry.attributes.uv.clone());const chunks=partitionGeometry(geometry);

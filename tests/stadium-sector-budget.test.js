@@ -310,6 +310,28 @@ test('the open upper threshold keeps the bowl and detail seats while skipping co
   if(width===undefined)delete globalThis.innerWidth;else globalThis.innerWidth=width;
  }
 });
+test('the open upper aisle hides the grounds only while the whole phone view faces the bowl',()=>{
+ const width=globalThis.innerWidth;globalThis.innerWidth=390;
+ const camera=new THREE.PerspectiveCamera(66,390/844,.06,2500);
+ const point=upperAislePoint(21);
+ camera.position.set(point.x,point.y+1.7,point.z);
+ try{
+  camera.lookAt(0,15,0);stadium.update(camera,'walk');
+  assert.equal(stadium.groundsBehindUpperBowl,true);
+  assert.equal(stadium.bowl.visible,true);
+  assert.ok(stadium.detailSeatCount>0);
+  camera.rotateY(Math.PI);stadium.update(camera,'walk');
+  assert.equal(stadium.groundsBehindUpperBowl,false);
+  assert.equal(stadium.circulation.root.visible,true);
+  camera.lookAt(0,15,0);
+  stadium.roof.visible=false;stadium.update(camera,'walk');
+  assert.equal(stadium.groundsBehindUpperBowl,false);
+ }finally{
+  stadium.roof.visible=true;
+  if(width===undefined)delete globalThis.innerWidth;else globalThis.innerWidth=width;
+ }
+});
+
 test('crossing the upper stairwell doorway never reveals a lower floor opening',()=>{
  const width=globalThis.innerWidth;globalThis.innerWidth=390;
  const camera=new THREE.PerspectiveCamera(66,390/844,.06,2500);

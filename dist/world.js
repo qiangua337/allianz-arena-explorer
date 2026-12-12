@@ -1,7 +1,7 @@
-import {landscapeMaterials,landscapePathGeometry,buildSouthPromenade,buildSouthMarginalPlanting,buildNightGroundSpill} from './landscape-finishes.js';
+import {landscapeMaterials,landscapePathGeometry,serviceLoopGeometry,buildSouthPromenade,buildSouthMarginalPlanting,buildNightGroundSpill} from './landscape-finishes.js';
 import {esplanadeHeight as esplanadeY} from './access-layout.js';
 import {compactStaticMeshes} from './scene-budget.js';
-import {THREE,TAU,v,mat,mesh,box,beam,sign,cylinder,superpoint,ringGeometry,curveLine,Batches,seeded,floorTexture,repeatTex,wallCollider} from './kit.js';
+import {THREE,TAU,v,mat,mesh,box,beam,sign,fittedSign,cylinder,superpoint,ringGeometry,Batches,seeded,wallCollider} from './kit.js';
 
 export {esplanadeY};
 
@@ -12,8 +12,8 @@ function buildSouthGate(group,b,colliders,{dark,metal,pale,lightMat}){
  // A folded fascia and a lined underside give the canopy a visible
  // thickness, with spans between the same six columns.
  b.add(104,.22,12,0,y+4.8,178,aluminum);
- b.add(104,.8,.35,0,y+4.42,184.1,dark);
- b.add(104,.05,.49,0,y+4.03,184.1,aluminum);
+ b.add(104,1.08,.35,0,y+4.28,184.1,dark);
+ b.add(104,.05,.49,0,y+3.75,184.1,aluminum);
  b.add(104,.14,.44,0,y+4.61,172.12,dark);
  for(const x of[-50,-30,-10,10,30,50]){
   const columnHeight=y+4.6-columnY;
@@ -24,6 +24,7 @@ function buildSouthGate(group,b,colliders,{dark,metal,pale,lightMat}){
  }
  for(const x of[-40,-20,0,20,40]){
   b.add(19.7,.055,11.6,x,y+4.67,178,pale);
+  b.add(19.7,.042,.065,x,y+3.80,184.28,lightMat);
   for(const offset of[-6.6,-3.3,0,3.3,6.6]){
    b.add(.035,.03,11.4,x+offset,y+4.634,178,aluminum);
   }
@@ -32,9 +33,13 @@ function buildSouthGate(group,b,colliders,{dark,metal,pale,lightMat}){
    b.add(9.9,.028,.11,x,y+4.508,z,lightMat);
   }
  }
- sign(group,'HAUPTEINGANG SÜD',32,.85,0,y+4.42,184.31,{font:105,w:4096,h:128,fg:'#fff'});
- sign(group,'SOUTH ENTRANCE  ·  EINGANG',24,.42,0,y+3.65,184.34,{font:74,w:4096,h:128,fg:'#fff'});
- for(const x of[-25,0,25])sign(group,'↓',1.2,1.2,x,y+2.6,182.8,{font:135,w:128,h:128,fg:'#8df4c1'});
+ // Keep all three messages on the opaque fascia. A compact text region
+ // uses the full atlas tile, preserving the umlaut in the walking view.
+ for(const x of [-40,-20,0,20,40]){
+  const title=Math.abs(x)===20?'SOUTH ENTRANCE':'HAUPTEINGANG SÜD';
+  fittedSign(group,title,11.2,.96,x,y+4.30,184.31,{font:230,w:1536});
+  for(const side of [-1,1])sign(group,'↓',.83,.83,x+side*6.45,y+4.30,184.31,{font:115,w:128,h:128,fg:'#8df4c1'});
+ }
  // The cabinet's body, top and scanner have separate finishes. All details
  // sit within its original footprint, including the visible plinth.
  for(let i=0;i<10;i++)for(const side of[-1,1]){
@@ -70,15 +75,38 @@ function buildTicketBooths(b,colliders,{pale,dark,metal}){
  }
 }
 
-function addTreeBelt(parent,positions,leaf,random){
+function treeGroves(){
+ // Keep the same instance budget, but plant irregular groups with clearings
+ // between them. The buffers include the outer crowns of each grove.
+ const random=seeded(8301),positions=[],count=1070;
+ while(positions.length<count){
+  const cx=(random()-.5)*1760,cz=(random()-.5)*1860;
+  if(Math.abs(cx)<190&&cz>-220&&cz<700)continue;
+  if(Math.abs(cx-197)<44||Math.abs(cz+261)<40||Math.abs(cx+245)<48)continue;
+  if(cx>-370&&cx< -170&&cz>-125&&cz<600)continue;
+  if(((cx-375)/232)**2+((cz+40)/302)**2<1)continue;
+  const size=3+Math.floor(random()*8),angle=random()*TAU;
+  for(let i=0;i<size&&positions.length<count;i++){
+   const radius=5*Math.sqrt(i)+random()*2,theta=angle+i*2.4;
+   positions.push({x:cx+radius*Math.cos(theta),z:cz+radius*Math.sin(theta),s:3.1+random()*4.2,y:-12.2});
+  }
+ }
+ return positions;
+}
+
+function addTreeBelt(parent,positions,random){
  const belt=new THREE.Group();belt.name='Fröttmaning trees';parent.add(belt);
- const trunkMaterial=mat(0x706650),trunkGeometry=new THREE.CylinderGeometry(.18,.28,4,5);
+ const trunkMaterial=mat(0x706650),trunkGeometry=new THREE.CylinderGeometry(.18,.28,4,5,1,true);
+ const leaf=mat(0xffffff,{roughness:1,envMapIntensity:.02,vertexColors:true}),shade=[];
  const crownGeometry=new THREE.IcosahedronGeometry(1,1),foliage=crownGeometry.attributes.position;
  for(let i=0;i<foliage.count;i++){
   const x=foliage.getX(i),y=foliage.getY(i),z=foliage.getZ(i);
   const scale=.87+.1*Math.sin(x*9+y*5)+.08*Math.cos(z*8-y*6);
   foliage.setXYZ(i,x*scale,y*scale,z*scale);
+  const light=.80+.42*y;
+  shade.push(light,light,light);
  }
+ crownGeometry.setAttribute('color',new THREE.Float32BufferAttribute(shade,3));
  crownGeometry.computeVertexNormals();
  crownGeometry.computeBoundingSphere();
  // A single bound for the 1.8 km belt submits every tree as soon as any
@@ -87,7 +115,7 @@ function addTreeBelt(parent,positions,leaf,random){
  for(const tree of positions){
   const key=Math.floor(tree.x/tileSize)+','+Math.floor(tree.z/tileSize);
   if(!tiles.has(key))tiles.set(key,[]);
-  const heading=random()*TAU,hue=.27+random()*.1,light=.22+random()*.13;
+  const heading=random()*TAU,hue=.207+random()*.082,light=.25+random()*.13;
   tiles.get(key).push({tree,heading,hue,light});
  }
  const transform=new THREE.Object3D(),color=new THREE.Color();
@@ -100,9 +128,9 @@ function addTreeBelt(parent,positions,leaf,random){
    transform.rotation.set(0,heading,0);
    transform.updateMatrix();trunks.setMatrixAt(i,transform.matrix);
    transform.position.y=y+s;
-   transform.scale.set(s*.65,s*.85,s*.65);
+   transform.scale.set(s*.79,s*.83,s*.69);
    transform.updateMatrix();crowns.setMatrixAt(i,transform.matrix);
-   crowns.setColorAt(i,color.setHSL(hue,.22,light));
+   crowns.setColorAt(i,color.setHSL(hue,.31,light,THREE.SRGBColorSpace));
   });
   trunks.computeBoundingSphere();
   crowns.computeBoundingSphere();
@@ -126,7 +154,7 @@ export function buildWorld(scene){
   }
   tile.add(width,height,depth,x,y,z,material);
  }
- const surfaces=landscapeMaterials(),concrete=surfaces.concrete,edge=mat(0x8b9294),grass=surfaces.grass,road=surfaces.road,pale=mat(0xd4d4c9),dark=mat(0x17252b),metal=mat(0x87959b,{metalness:.5,roughness:.55}),leaf=mat(0x40532c,{roughness:1,envMapIntensity:.02}),stripe=mat(0xc7ccbf),red=mat(0xc61935),blue=mat(0x173f75);
+ const surfaces=landscapeMaterials(),concrete=surfaces.concrete,edge=mat(0x8b9294),grass=surfaces.grass,road=surfaces.road,pale=mat(0xd4d4c9),dark=mat(0x17252b),metal=mat(0x87959b,{metalness:.5,roughness:.55}),stripe=mat(0xc7ccbf),red=mat(0xc61935),blue=mat(0x173f75);
  const lightMat=new THREE.MeshBasicMaterial({color:0xfff0d0,toneMapped:false});
  const terrain=mesh(new THREE.PlaneGeometry(10000,10000),grass,group,0,-12.2,0);terrain.rotation.x=-Math.PI/2;
  mesh(ringGeometry(0,0,151,169,-3,2.8,256),concrete,group);
@@ -164,7 +192,7 @@ export function buildWorld(scene){
  b.add(1,.32,1700,197,-11.55,70,edge);
  for(let i=0;i<140;i++)for(const x of[182,188,205,211])transportDetail(.12,.025,4,x,-11.79,-770+i*12,stripe);
  for(let i=0;i<124;i++)for(const z of[-273,-266,-254,-247])transportDetail(4,.025,.12,-600+i*12,-11.68,z,stripe);
- const loop=[];for(let i=0;i<=256;i++){const p=superpoint(157,180,i/256*TAU,2.8);p.y=-10.8;loop.push(p);}const curve=new THREE.CatmullRomCurve3(loop,true);const loopTube=mesh(new THREE.TubeGeometry(curve,256,4,4,true),road,group);loopTube.scale.y=.05;loopTube.position.y=-10.3;
+ mesh(serviceLoopGeometry(),surfaces.path,group);
  // Rail depot and Fröttmaning underground station west of the esplanade.
  for(let j=0;j<8;j++){const x=-224-j*6;b.add(.13,.2,1100,x,-11.7,220,metal);b.add(.13,.2,1100,x+1.5,-11.7,220,metal);for(let i=0;i<80;i++)transportDetail(3,.08,.22,x+.75,-11.8,-320+i*14,edge);}
  for(let z=390;z<=520;z+=65){b.add(20,4.5,55,-204,-9.6,z,pale);b.add(21,.4,56,-204,-7.25,z,metal);for(let j=0;j<10;j++)b.add(.1,2.3,2,-193.9,-9.2,z-24+j*5,dark);}
@@ -183,7 +211,6 @@ export function buildWorld(scene){
  sign(group,'WILLKOMMEN · ALLIANZ ARENA',33,1.8,0,1.45,welcomeZ+.125,{fg:'#fff',font:94,w:2048,h:160});
  const exitBoard=sign(group,'SÜDAUSGANG · SOUTH EXIT',49,2.6,0,1.45,welcomeZ-.125,{bg:'#366b58',fg:'#fff',font:95,h:160});
  exitBoard.rotation.y=Math.PI;
- sign(group,'EINGANG SÜD   →',18,2.6,-60,-.2,167,{bg:'#c81a36',fg:'#fff',font:90,h:180});
  for(const z of[-164,164])for(let i=0;i<9;i++)b.add(.22,1,.22,-25+i*6,-2.5,z,metal);
  // Curved balloon-headed lamps and street furniture.
  const lampPositions=[];for(let i=0;i<20;i++){const z=157+i*25;for(const side of[-1,1])lampPositions.push(v(side*(56+Math.sin(i*.9)*3),esplanadeY(z),z));}for(let i=0;i<20;i++){const p=superpoint(143,157,i/20*TAU,2.8);p.y=-3;if(p.z>140&&Math.abs(p.x)<5)continue;lampPositions.push(p);}
@@ -216,8 +243,7 @@ export function buildWorld(scene){
  const turbine=new THREE.Group();turbine.position.set(390,24,-95);group.add(turbine);cylinder(turbine,1.1,80,0,40,0,pale,10);box(turbine,3,3.5,8,0,81,-2,pale);const rotor=new THREE.Group();rotor.position.set(0,81,3);turbine.add(rotor);mesh(new THREE.SphereGeometry(1.8,10,8),pale,rotor);for(let i=0;i<3;i++){const blade=box(rotor,1.4,36,.28,0,19,0,pale);blade.geometry.translate(0,-19,0);blade.position.set(0,0,0);blade.rotation.z=i*TAU/3;blade.geometry.translate(0,19,0);}
  const church=new THREE.Group();church.position.set(354,5,183);group.add(church);box(church,10,8,19,0,4,0,pale);const roofMesh=mesh(new THREE.ConeGeometry(9.5,5.5,4),mat(0x5c4a3c),church,0,10.5,0);roofMesh.rotation.y=Math.PI/4;roofMesh.scale.z=1.6;box(church,4.5,15,4.5,0,7.5,11,pale);mesh(new THREE.ConeGeometry(3.7,6,4),mat(0x5c4a3c),church,0,18,11);beam(church,v(0,20.5,11),v(0,23,11),.08,metal);beam(church,v(-.7,22,11),v(.7,22,11),.07,metal);
  // A belt of instanced trees keeps the surrounding open landscape visible at useful frame rates.
- const treePositions=[];for(let i=0;i<1350;i++){const x=(random()-.5)*1800,z=(random()-.5)*1900;if(Math.abs(x)<165&&z>-190&&z<710)continue;if(Math.abs(x-197)<35||Math.abs(z+261)<28||Math.abs(x+245)<48)continue;if(x<-175&&x>-385&&z>160&&z<600)continue;treePositions.push({x,z,s:2.5+random()*4,y:-12});}
- addTreeBelt(group,treePositions,leaf,random);
+ addTreeBelt(group,treeGroves(),random);
  for(const tile of transportTiles.values())tile.flush();
  b.flush();
  const nightLights=[];for(const p of lampPositions.filter((_,i)=>i%5===0)){const l=new THREE.PointLight(0xffdda3,0,20,1.8);l.position.copy(p).add(v(0,6,0));group.add(l);nightLights.push(l);}

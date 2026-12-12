@@ -470,10 +470,10 @@ button,input,select,textarea{font-family:var(--ui-font)}
 #arena-hub.editorial-cover {
   --cover-ink: var(--arena-ink);
   --cover-muted: var(--arena-muted);
-  --cover-line: var(--arena-boundary);
-  --cover-red: var(--arena-action);
+  --cover-line: #faf7ff25;
+  --cover-red: #cf1639;
   padding: max(10px, env(safe-area-inset-top)) max(clamp(12px, 3.5vw, 54px), env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(clamp(12px, 3.5vw, 54px), env(safe-area-inset-left));
-  background: radial-gradient(ellipse at 85% 0, #262631, #10151c 56%);
+  background: linear-gradient(155deg, #171923, #0c1016 55%, #101721);
   color: var(--cover-ink);
   color-scheme: dark;
 }
@@ -484,15 +484,17 @@ button,input,select,textarea{font-family:var(--ui-font)}
 
 .editorial-cover .hub-header { min-height: 54px; padding: 0 0 6px; border-bottom: 1px solid var(--cover-line) }
 .editorial-cover .hub-wordmark { font: 650 clamp(19px, 2.1vw, 29px)/1 var(--sport-font); letter-spacing: .075em; gap: 13px }
-.editorial-cover .hub-wordmark i, .editorial-cover .hub-wordmark i::after { border-color: #ff5372; box-shadow: none }
+.editorial-cover .hub-wordmark i { width: 34px; height: 34px; border: 0; box-shadow: none; background: url('assets/fc-bayern.svg') center/contain no-repeat }
+.editorial-cover .hub-wordmark i::after { display: none }
 .editorial-cover .hub-header > button { min-height: 44px; padding: 0 4px 0 12px; border: 0; color: var(--cover-muted); font-size: 13px }
+.editorial-cover #hub-close-label { font-size: 14px; line-height: 1.4; font-weight: 500; margin: 0 }
 .editorial-cover .hub-header > button span[aria-hidden] { margin-left: 7px; color: var(--cover-ink); font: 600 19px/1 var(--sport-font) }
 
 .editorial-cover .hub-body {
   display: grid;
   grid-template-columns: minmax(0, 2.65fr) minmax(245px, 1fr);
   grid-template-areas: "hero hero" "route player" "modes player";
-  gap: 13px 16px;
+  gap: 16px 18px;
   align-items: stretch;
 }
 .editorial-cover .hub-stage {
@@ -501,19 +503,20 @@ button,input,select,textarea{font-family:var(--ui-font)}
   isolation: isolate;
   display: flex;
   align-items: flex-end;
-  min-height: clamp(320px, 42dvh, 440px);
+  min-height: clamp(285px, 42dvh, 480px);
   overflow: hidden;
-  background: #151216;
+  background: #0c111a;
   border: 1px solid var(--cover-line);
   border-radius: 12px;
 }
 .editorial-cover .hub-stadium {
   position: absolute;
   inset: 0;
-  width: 100%;
+  width: 89%;
+  left: auto;
   height: 100%;
   object-fit: cover;
-  object-position: 55% 46%;
+  object-position: 51% 46%;
 }
 .editorial-cover .hub-stage::before {
   content: "";
@@ -521,13 +524,13 @@ button,input,select,textarea{font-family:var(--ui-font)}
   z-index: 1;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, #0e121beb 0%, #0e121bc9 20%, #0e121b55 43%, transparent 67%), linear-gradient(0deg, #0c1018bc, transparent 47%);
+  background: linear-gradient(90deg, #0c111a 11%, #0c111acc 21%, #0c111a3d 39%, transparent 57%), linear-gradient(0deg, #0c1018b0, transparent 35%);
 }
-.editorial-cover .hub-lead { position: relative; z-index: 2; padding: clamp(22px, 4vw, 49px); width: 100% }
+.editorial-cover .hub-lead { position: relative; z-index: 2; padding: clamp(26px, 4.5dvh, 52px) clamp(24px, 3vw, 50px); width: 100% }
 .editorial-cover .hub-intro { min-height: 0; padding: 0; pointer-events: auto }
 .editorial-cover .hub-eyebrow { margin: 0 0 11px; color: #ffc2cc; font: 650 15px/1.2 var(--sport-font); letter-spacing: .14em }
 .editorial-cover .hub-eyebrow::before { width: 24px; background: #ff607e }
-.editorial-cover .hub-intro h1 { margin: 0 0 12px; color: var(--cover-ink); font: 800 clamp(42px, 6.35vw, 90px)/1.08 var(--ui-font); letter-spacing: -.044em }
+.editorial-cover .hub-intro h1 { margin: 0 0 13px; color: var(--cover-ink); font: 800 clamp(42px, 6.05vw, 86px)/1.1 var(--ui-font); letter-spacing: -.035em }
 .editorial-cover #hub-title:focus { outline: none }
 .editorial-cover .hub-description { margin: 0; color: #ecedf1; font: 500 clamp(14px, 1.3vw, 17px)/1.65 var(--ui-font) }
 .editorial-cover .hub-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 25px }
@@ -536,8 +539,8 @@ button,input,select,textarea{font-family:var(--ui-font)}
   align-items: center;
   justify-content: space-between;
   min-height: 48px;
-  gap: 22px;
-  padding: 0 16px;
+  gap: 28px;
+  padding: 0 19px;
   border: 1px solid transparent;
   border-radius: 6px;
   font: 800 14px/1 var(--ui-font);
@@ -594,7 +597,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
 }
 .editorial-cover .hub-route-copy { display: grid; gap: 2px }
 .editorial-cover .hub-route-copy strong { font: 800 17px/1.35 var(--ui-font) }
-.editorial-cover .hub-route-copy small { font: 500 11px/1.45 var(--ui-font); color: #e1e6ef }
+.editorial-cover .hub-route-copy small { font: 500 12px/1.45 var(--ui-font); color: #e1e6ef }
 .editorial-cover .hub-route-arrow { flex: none; font: 650 18px/1.2 var(--sport-font) }
 
 .editorial-cover .hub-directory { grid-area: modes; min-width: 0 }
@@ -634,7 +637,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .editorial-cover .hub-mode[data-hub-mode=entrance] { --card-y: 60% }
 .editorial-cover .hub-mode > b { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 4px; margin: 0 0 3px; font: 800 17px/1.3 var(--ui-font); color: var(--cover-ink) }
 .editorial-cover .hub-mode > b > span { flex: none; color: #fff; font: 650 18px/1 var(--sport-font); transform: none }
-.editorial-cover .hub-mode > small { position: relative; z-index: 1; display: block; margin: 0; color: #eee1e7; font: 500 11px/1.4 var(--ui-font); letter-spacing: 0 }
+.editorial-cover .hub-mode > small { position: relative; z-index: 1; display: block; margin: 0; color: #e1e6ef; font: 500 12px/1.45 var(--ui-font); letter-spacing: 0 }
 
 .editorial-cover .hub-feature {
   grid-area: player;
@@ -665,6 +668,8 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .editorial-cover .cover-picker { position: absolute; z-index: 3; inset: 9px 10px auto auto; display: flex; gap: 2px; padding: 2px; border: 1px solid #ffffff37; border-radius: 6px; background: #141218e8 }
 .editorial-cover .cover-picker button { min-height: 44px; padding: 0 8px; border-radius: 3px; color: #eee3e8; font: 650 12px/1 var(--sport-font); letter-spacing: .04em }
 .editorial-cover .cover-picker button[aria-pressed=true] { background: var(--cover-ink); color: #221721 }
+.editorial-cover .hub-feature .cover-picker { top: 12px; left: 12px; right: auto }
+.editorial-cover .hub-feature .cover-picker button { padding-inline: 10px; font-size: 14px; letter-spacing: .06em }
 
 .editorial-cover .hub-footer { gap: 10px; padding-top: 8px; border-color: var(--cover-line) }
 .editorial-cover .hub-footer > p { font-size: 11px; color: var(--cover-muted) }
@@ -672,7 +677,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .editorial-cover .hub-preferences { gap: 10px }
 .editorial-cover .hub-time button { min-height: 44px; color: var(--cover-muted) }
 .editorial-cover .hub-time button[aria-pressed=true] { color: var(--cover-ink) }
-.editorial-cover .hub-preferences select { min-height: 44px; background: #221e25; color: var(--cover-ink); border-color: var(--cover-line) }
+.editorial-cover .hub-preferences select { min-height: 44px; background: var(--arena-chrome); color: var(--cover-ink); border-color: var(--cover-line) }
 .editorial-cover :is(button, select, a):focus-visible { outline: 2px solid #ffb6c3; outline-offset: 2px }
 @media (hover: hover) and (pointer: fine) {
   .editorial-cover :is(.hub-modes .hub-mode, .hub-route):hover { border-color: var(--arena-accent) }
@@ -680,9 +685,28 @@ button,input,select,textarea{font-family:var(--ui-font)}
   .editorial-cover .hub-explore:hover { background: var(--arena-raised); border-color: #fff9 }
 }
 
+@media (min-width: 741px) and (max-height: 820px) {
+  #arena-hub.editorial-cover[open] { gap: 10px }
+  .editorial-cover .hub-feature .cover-picker button { min-height: 34px }
+  .editorial-cover .hub-stage { min-height: clamp(280px, 40dvh, 328px) }
+  .editorial-cover .hub-lead { padding-block: 28px }
+  .editorial-cover .hub-body { row-gap: 11px }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .editorial-cover .hub-mode .hub-card-photo, .editorial-cover .hub-route img {
+    transition: transform .32s ease-out;
+  }
+  .editorial-cover .hub-route:is(:hover,:focus-visible) img,
+  .editorial-cover .hub-mode:is(:hover,:focus-visible) .hub-card-photo {
+    transform: scale(1.04);
+  }
+}
+
 @media (max-width: 740px) {
   #arena-hub.editorial-cover[open] { gap: 9px }
   .editorial-cover .hub-header { min-height: 45px; gap: 8px; padding-bottom: 3px }
+  .editorial-cover .hub-wordmark i { width: 28px; height: 28px }
+  .editorial-cover #hub-close-label { font-size: 13px }
   .editorial-cover .hub-header > button { font-size: 12px }
   .editorial-cover .hub-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "route" "modes" "player"; gap: 12px }
   .editorial-cover .hub-stage { min-height: clamp(266px, 36dvh, 328px); align-items: stretch }
@@ -691,7 +715,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
   .editorial-cover .hub-lead { display: flex; flex-direction: column; justify-content: space-between; padding: 16px 13px 13px }
   .editorial-cover .hub-eyebrow { margin-bottom: 6px; font-size: 12px }
   .editorial-cover .hub-intro h1 { margin-bottom: 5px; font-size: clamp(38px, 11.2vw, 64px) }
-  .editorial-cover .hub-description { font-size: 12px }
+  .editorial-cover .hub-description { max-width: none; font-size: clamp(12px, 3.35vw, 14px); text-wrap: balance }
   .editorial-cover .hub-cta { margin-top: 8px; flex-wrap: nowrap; gap: 7px }
   .editorial-cover :is(.hub-kickoff, .hub-explore) { flex: 1; min-height: 46px; gap: 7px; padding: 0 10px; font-size: 13px }
   .editorial-cover :is(.hub-directory, .hub-itinerary) h2 { margin-bottom: 6px; font-size: 15px }
@@ -710,7 +734,8 @@ button,input,select,textarea{font-family:var(--ui-font)}
   .editorial-cover .hub-feature::before { background: linear-gradient(90deg, #211923 4%, #2119237a 42%, transparent 68%), linear-gradient(0deg, #141116c9, transparent 55%) }
   .editorial-cover .hub-feature figcaption { inset: auto 12px 12px }
   .editorial-cover .hub-feature strong { font-size: clamp(29px, 8vw, 44px) }
-  .editorial-cover .cover-picker { inset: 8px auto auto 9px }
+  .editorial-cover .hub-feature .cover-picker { inset: 8px auto auto 9px }
+  .editorial-cover .hub-feature .cover-picker button { padding-inline: 8px; font-size: 13px }
   .editorial-cover .hub-footer { flex-wrap: wrap }
   .editorial-cover .hub-preferences { width: 100%; margin: 0; flex-wrap: wrap; justify-content: space-between }
 }
@@ -720,6 +745,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
 }
 @media (max-height: 520px) and (min-width: 741px) {
   .editorial-cover .hub-stage { min-height: 226px }
+  .editorial-cover .hub-body { grid-template-columns: minmax(0, 2.65fr) minmax(212px, 1fr) }
   .editorial-cover .hub-lead { padding: 18px }
   .editorial-cover .hub-intro h1 { font-size: 55px }
   .editorial-cover .hub-cta { margin-top: 11px }
@@ -996,8 +1022,8 @@ body:has(.environment.expanded) #tour-overview { display: none }
     transform: translateX(-50%);
     grid-template-columns: minmax(63px, .8fr) minmax(40px, 1.2fr) auto auto;
   }
-  #walk-guide .guide-actions button { min-height: 44px }
-  #guide-collapse { min-width: 44px; min-height: 44px }
+  #walk-guide .guide-actions button { min-width: 44px; min-height: 44px }
+  #guide-collapse { min-width: 44px; min-height: 44px; font-size: 11px }
   #walk-guide:not(.collapsed) {
     grid-template-areas: 'goal actions fold' 'instruction instruction instruction';
     grid-template-columns: minmax(0, 1fr) auto auto;
@@ -1005,10 +1031,10 @@ body:has(.environment.expanded) #tour-overview { display: none }
   #walk-guide:not(.collapsed) .guide-instruction { grid-area: instruction; margin-top: 0; padding-top: 6px }
   #walk-guide:not(.collapsed) #guide-detail { max-height: 3.5em; overflow: auto }
   #walk-guide.arrived #guide-next { max-width: clamp(72px, 28vw, 130px); text-overflow: ellipsis; overflow: hidden }
-  #guide-title { font-size: 11px }
-  #guide-distance { font-size: 10px }
+  #guide-title { font-size: 12px }
+  #guide-detail { font-size: 11px }
   body[data-mode=walk]:not(.game-active):has(#walk-guide:not(.collapsed, [hidden])) {
-    --visit-guide-clearance: 154px;
+    --visit-guide-clearance: 170px;
   }
   body[data-mode=walk]:not(.game-active) #movement {
     left: var(--visit-left);
@@ -1026,6 +1052,10 @@ body:has(.environment.expanded) #tour-overview { display: none }
     bottom: var(--visit-bottom);
     width: min(560px, calc(100vw - var(--visit-left) - var(--visit-right)));
   }
+  body[data-mode=walk]:not(.game-active) .toast {
+    bottom: calc(var(--visit-bottom) + var(--visit-guide-clearance) + 94px);
+    font-size: 12px;
+  }
   body[data-mode=walk][data-walking=false]:not(.game-active) :is(#movement, #interact) {
     visibility: hidden;
     pointer-events: none;
@@ -1036,6 +1066,12 @@ body:has(.environment.expanded) #tour-overview { display: none }
   }
 }
 @media (max-width: 560px) {
+  #walk-guide { column-gap: 4px }
+  #walk-guide.collapsed:not(.arrived) {
+    grid-template-columns: minmax(64px, .7fr) minmax(0, 1.3fr) auto auto;
+  }
+  #guide-goal { gap: 3px }
+  #guide-distance { white-space: normal; line-height: 1.2 }
   body[data-mode=walk]:not(.game-active) #walk-guide.arrived.collapsed:has(#guide-alternate:not([hidden])) {
     grid-template-columns: minmax(0, 1fr) auto minmax(44px, auto);
     grid-template-areas: 'goal actions fold';
@@ -1064,17 +1100,57 @@ body:has(.environment.expanded) #tour-overview { display: none }
     max-height: calc(100dvh - max(74px, calc(env(safe-area-inset-top, 0px) + 62px)) - env(safe-area-inset-bottom, 0px));
   }
 }
-@media (max-height: 500px) and (min-width: 540px) and (max-width: 1024px) {
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 1024px) {
   body.nav-open[data-touch=true]:not(.game-active) :is(#walk-guide, #movement, #interact, #walk-prompt, #tour-arrival) {
     visibility: hidden;
     pointer-events: none;
   }
-  body[data-mode=walk][data-touch=true]:not(.game-active) {
+  body[data-touch=true]:not(.game-active) {
     --visit-bottom: max(8px, calc(env(safe-area-inset-bottom, 0px) + 6px));
     --visit-left: max(10px, calc(env(safe-area-inset-left, 0px) + 6px));
     --visit-right: max(10px, calc(env(safe-area-inset-right, 0px) + 6px));
+    --visit-tools-top: max(60px, calc(env(safe-area-inset-top, 0px) + 50px));
     --visit-landscape-guide: min(448px, calc(100vw - var(--visit-left) - var(--visit-right) - 246px));
   }
+  body[data-touch=true]:not(.game-active) .topbar {
+    left: var(--visit-left);
+    right: var(--visit-right);
+  }
+  body[data-touch=true]:not(.game-active) #nav-trigger {
+    top: var(--visit-tools-top);
+    left: var(--visit-left);
+  }
+  body[data-touch=true]:not(.game-active) .match-launch {
+    top: calc(var(--visit-tools-top) + 48px);
+    left: var(--visit-left);
+  }
+  body[data-touch=true]:not(.game-active) .environment {
+    top: var(--visit-tools-top);
+    right: var(--visit-right);
+  }
+  body[data-touch=true]:not(.game-active) #tour-overview {
+    top: calc(var(--visit-tools-top) + 48px);
+    right: var(--visit-right);
+  }
+  body[data-touch=true]:not(.game-active) .environment.expanded {
+    width: min(252px, 48vw);
+    max-height: calc(100dvh - var(--visit-tools-top) - var(--visit-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  body[data-touch=true]:not(.game-active):has(.environment.expanded) :is(#walk-guide, #movement, #interact, #walk-prompt, #tour-arrival) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  body[data-mode=walk][data-touch=true]:not(.game-active) .toast {
+    bottom: calc(var(--visit-bottom) + 118px);
+    max-width: var(--visit-landscape-guide);
+  }
+  body[data-mode=walk][data-touch=true]:not(.game-active):has(#walk-guide:not(.collapsed, [hidden])) .toast {
+    bottom: calc(var(--visit-bottom) + 166px);
+  }
+}
+@media (max-height: 500px) and (min-width: 540px) and (max-width: 1024px) {
   body[data-mode=walk][data-touch=true]:not(.game-active) #walk-guide {
     left: calc(var(--visit-left) + (100vw - var(--visit-left) - var(--visit-right)) / 2);
     right: auto;
@@ -1107,11 +1183,11 @@ body:has(.environment.expanded) #tour-overview { display: none }
   }
   body[data-mode=walk][data-touch=true]:not(.game-active) #walk-prompt {
     left: calc(var(--visit-left) + (100vw - var(--visit-left) - var(--visit-right)) / 2);
-    bottom: calc(var(--visit-bottom) + 104px);
+    bottom: calc(var(--visit-bottom) + 116px);
     max-width: var(--visit-landscape-guide);
   }
   body[data-mode=walk][data-touch=true]:not(.game-active):has(#walk-guide:not(.collapsed, [hidden])) #walk-prompt {
-    bottom: calc(var(--visit-bottom) + 154px);
+    bottom: calc(var(--visit-bottom) + 166px);
   }
   body[data-mode=walk][data-touch=true]:not(.game-active) #tour-arrival {
     left: calc(var(--visit-left) + (100vw - var(--visit-left) - var(--visit-right)) / 2);
@@ -1127,11 +1203,20 @@ body:has(.environment.expanded) #tour-overview { display: none }
     pointer-events: none;
   }
 }
+@media (max-height: 500px) and (min-width: 660px) and (max-width: 1024px) {
+  body[data-mode=walk][data-touch=true]:not(.game-active) #walk-guide.collapsed {
+    grid-template-areas: 'goal instruction actions fold';
+    grid-template-columns: minmax(64px, .75fr) minmax(0, 1.25fr) auto auto;
+  }
+  body[data-mode=walk][data-touch=true]:not(.game-active) #walk-guide.collapsed .guide-instruction {
+    padding-top: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .loading { transition: none }
   .load-track span { animation: none }
 }
-@media (pointer: coarse) and (max-width: 760px) {
+@media (pointer: coarse) and (max-width: 760px), (pointer: coarse) and (max-height: 500px) and (max-width: 1024px) {
   body[data-mode="walk"]:not(.game-active) :is(.topbar, .view-controls, .environment, .nav-trigger, .match-launch, #tour-overview) {
     transition: opacity .14s ease-out;
   }
@@ -1147,12 +1232,15 @@ body:has(.environment.expanded) #tour-overview { display: none }
 
 @media (max-width: 760px) and (orientation: portrait) {
   body:not(.game-active) {
-    --visit-tools-top: calc(max(10px, env(safe-area-inset-top)) + 44px);
+    --visit-tools-top: calc(max(10px, env(safe-area-inset-top)) + 46px);
   }
+  body:not(.game-active) .topbar { height: 40px; left: var(--visit-left); right: var(--visit-right) }
+  body:not(.game-active) .icon-button { height: 36px }
+  body:not(.game-active) .view-controls button { min-height: 34px; padding-inline: 6px; font-size: 11px }
   body:not(.game-active) :is(.nav-trigger, .match-launch, .environment, #tour-overview) {
     top: var(--visit-tools-top);
   }
-  body:not(.game-active) .nav-trigger {
+  body:not(.game-active) #nav-trigger {
     left: var(--visit-left);
     min-height: 44px;
     width: 87px;
@@ -1177,13 +1265,19 @@ body:has(.environment.expanded) #tour-overview { display: none }
   body:not(.game-active) .environment:not(.expanded) .day-night { display: none }
   body:not(.game-active) .environment:not(.expanded) #environment-more {
     width: 100%;
-    min-height: 44px;
+    min-height: 42px;
     padding: 4px;
     border: 0;
     color: var(--ink);
     font-size: 12px;
   }
-  body:not(.game-active) .environment.expanded { width: min(262px, calc(100vw - 24px)); z-index: 10 }
+  body:not(.game-active) .environment.expanded {
+    width: min(262px, calc(100vw - 24px));
+    max-height: calc(100dvh - var(--visit-tools-top) - var(--visit-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    z-index: 10;
+  }
   body:not(.game-active) .environment.expanded .day-night button { min-height: 42px }
   body:not(.game-active) #tour-overview {
     right: calc(var(--visit-right) + 54px);
@@ -1192,8 +1286,18 @@ body:has(.environment.expanded) #tour-overview { display: none }
     padding-inline: 6px;
   }
   #tour-overview-next { display: none }
-  #guide-title { font-size: 12px }
-  #guide-distance { font-size: 10px }
+}
+@media (max-width: 460px) and (orientation: portrait) {
+  body:not(.game-active):has(.environment.expanded) :is(#nav-trigger, .match-launch) { visibility: hidden }
+  body.nav-open:not(.game-active) .environment.expanded { visibility: hidden }
+}
+@media (max-width: 379px) and (orientation: portrait) {
+  body:not(.game-active) #nav-trigger { width: 80px; gap: 4px; padding-inline: 5px }
+  body:not(.game-active) .match-launch { left: calc(var(--visit-left) + 85px); padding-inline: 5px }
+  .match-launch > span:last-child, .tour-overview-icon { display: none }
+  body:not(.game-active) #tour-overview {
+    max-width: calc(100vw - var(--visit-left) - var(--visit-right) - 202px);
+  }
 }
 
 /* arena-map-panel.css */
@@ -1202,6 +1306,8 @@ body:has(.environment.expanded) #tour-overview { display: none }
   max-height: min(440px, calc(100dvh - 150px));
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding-top: 62px;
   padding: 12px;
   color: var(--arena-ink);
   background: var(--arena-chrome);
@@ -1218,11 +1324,18 @@ body:has(.environment.expanded) #tour-overview { display: none }
   gap: 8px;
   margin: 0;
 }
+#arena-map-panel .map-header {
+  position: sticky;
+  top: -12px;
+  padding-block: 6px;
+  margin-top: -6px;
+  background: var(--arena-chrome);
+}
 #arena-map-panel .map-header strong { color: #f5f0e9; font-size: 15px; font-weight: 800 }
 #arena-map-panel .map-header small {
   display: block;
   margin-top: 3px;
-  font-size: 10px;
+  font-size: 11px;
   color: #c0cbd1;
 }
 #arena-map-panel .map-layer-row { margin-block: 6px 8px; font-size: 12px }
@@ -1235,7 +1348,7 @@ body:has(.environment.expanded) #tour-overview { display: none }
 #map-floor { min-height: 38px; max-width: 78%; padding: 5px 8px; color-scheme: dark; font-size: 12px }
 #map-close { flex: none; width: 40px; height: 40px; font-size: 19px }
 #arena-map-panel canvas { display: block; width: 100%; height: auto; margin-inline: auto }
-#arena-map-panel .map-legend { display: flex; color: #c0cbd1; font-size: 10px; gap: 7px; margin-top: 6px }
+#arena-map-panel .map-legend { display: flex; color: #c0cbd1; font-size: 11px; gap: 7px; margin-top: 6px }
 #map-places:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1245,27 +1358,53 @@ body:has(.environment.expanded) #tour-overview { display: none }
 #map-places button { min-height: 38px; padding: 4px 5px; font-size: 12px; overflow-wrap: anywhere }
 #map-places button[aria-current=true] { color: #fff2cb; border-color: #e9bf74; background: #3a352a }
 #map-floor:focus-visible, #map-close:focus-visible, #map-places button:focus-visible { outline: 2px solid #edc876; outline-offset: -2px }
-@media (max-width: 760px) {
-  #arena-map-panel { width: min(262px, calc(100vw - 24px)); max-height: calc(100dvh - 185px) }
-  body[data-mode=walk] #arena-map-panel {
-    bottom: calc(var(--visit-bottom, 8px) + var(--visit-guide-clearance, 68px) + 10px);
-    max-height: calc(100dvh - var(--visit-bottom, 8px) - var(--visit-guide-clearance, 68px) - 90px);
-  }
+@media (max-width: 760px), (max-width: 1024px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
   #map-floor, #map-close, #map-places button { min-height: 44px }
-  body:has(#arena-map-panel:not([hidden])) :is(#movement, #interact, #walk-prompt, #tour-arrival) {
+  #map-close { width: 44px }
+  body:not(.game-active):has(#arena-map-panel:not([hidden])) :is(#movement, #interact, #walk-prompt, #tour-arrival, .environment.expanded) {
     visibility: hidden;
     pointer-events: none;
   }
 }
-@media (orientation: landscape) and (max-height: 500px) {
-  #arena-map-panel, body[data-mode=walk] #arena-map-panel {
-    top: max(62px, calc(env(safe-area-inset-top, 0px) + 58px));
-    bottom: auto;
-    max-height: calc(100dvh - max(62px, calc(env(safe-area-inset-top, 0px) + 58px)) - 14px);
-    width: min(260px, 43vw);
+@media (max-width: 1024px) and (orientation: portrait) {
+  #arena-map-panel {
+    --map-top: calc(var(--visit-tools-top, 110px) + 52px);
+    --map-bottom: calc(var(--visit-bottom) + var(--visit-guide-clearance) + 8px);
+    right: var(--visit-right);
+    bottom: var(--map-bottom);
+    width: min(288px, calc(100vw - var(--visit-left) - var(--visit-right)));
+    max-height: min(520px, calc(100dvh - var(--map-top) - var(--map-bottom)));
   }
-  #arena-map-panel canvas { width: min(100%, 170px) }
-  body:has(#arena-map-panel:not([hidden])) .environment { visibility: hidden; pointer-events: none }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #arena-map-panel {
+    --map-top: max(62px, calc(env(safe-area-inset-top, 0px) + 58px));
+    top: var(--map-top);
+    right: var(--visit-right, 12px);
+    bottom: auto;
+    max-height: calc(100dvh - var(--map-top) - var(--visit-bottom, 12px));
+    width: min(490px, calc(100vw - var(--visit-left, 12px) - var(--visit-right, 12px) - 108px));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-areas: 'heading heading' 'plan floor' 'plan places' 'legend places';
+    grid-template-rows: auto auto 1fr auto;
+    column-gap: 12px;
+  }
+  #arena-map-panel .map-header { grid-area: heading }
+  #arena-map-panel .map-layer-row { grid-area: floor; margin: 0 }
+  #arena-map-panel canvas { grid-area: plan; align-self: center }
+  #arena-map-panel .map-legend { grid-area: legend }
+  #map-places {
+    grid-area: places;
+    overflow-y: auto;
+    align-content: start;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  body:not(.game-active):has(#arena-map-panel:not([hidden])) :is(.environment, #tour-overview, #walk-guide) {
+    visibility: hidden;
+    pointer-events: none;
+  }
 }
 
 /* arena-match95.css */
@@ -1390,24 +1529,45 @@ body:has(.environment.expanded) #tour-overview { display: none }
 #prematch-options { display: contents; }
 #opponent-picker > summary {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  min-height: 58px;
-  padding: 6px 10px;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 8px;
+  min-height: 94px;
+  padding: 12px 8px 8px;
   border: 1px solid var(--rule);
   border-radius: 7px;
-  background: var(--panel);
+  background: linear-gradient(125deg, #501b2e, #1a212b 48%, #121921 80%);
   color: var(--ink);
   cursor: pointer;
   list-style: none;
 }
 #opponent-picker > summary::-webkit-details-marker { display: none; }
 #opponent-picker[open] > summary { margin-bottom: 10px; }
-#opponent-picker .fixture-choice { display: grid; gap: 2px; }
-#opponent-picker .fixture-choice small { color: var(--muted); font-size: 12px; }
-#opponent-picker .fixture-choice strong { font-size: 16px; line-height: 1.35; }
+#opponent-picker .fixture-side {
+  display: grid;
+  grid-template-rows: 40px auto;
+  justify-items: center;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+#opponent-picker .fixture-bayern {
+  width: 40px;
+  height: 40px;
+  background: url("assets/fc-bayern.svg") center/contain no-repeat;
+}
+#opponent-picker .fixture-divider {
+  align-self: center;
+  text-align: center;
+  font: 600 21px/1 var(--sport-font);
+  color: var(--muted);
+}
 #opponent-picker .fixture-edit {
+  grid-column: 1 / -1;
+  justify-self: center;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1926,6 +2086,14 @@ body:has(.environment.expanded) #tour-overview { display: none }
 }
 
 @media (max-width: 440px) {
+  #opponent-picker > summary {
+    grid-template-columns: minmax(0, 1fr) 25px minmax(0, 1fr);
+    padding: 8px 5px;
+    gap: 5px;
+  }
+  #opponent-picker .fixture-side { font-size: 13px; grid-template-rows: 34px auto }
+  #opponent-picker .fixture-bayern { width: 33px; height: 33px }
+  #opponent-picker #setup-opponent-kit { width: 27px; height: 33px }
   #match-dialog {
     --match-gap: 10px;
     width: calc(100vw - 14px);

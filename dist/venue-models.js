@@ -47,8 +47,28 @@ export function buildRoofLining(parent,surface){
  for(let row=0;row<=rows;row++)for(let j=0;j<=segments;j++){const p=surface(j/segments,.49+.51*row/rows);positions.push(p.x,p.y-.20,p.z);uv.push(j/segments,row/rows);}
  for(let row=0;row<rows;row++)for(let j=0;j<segments;j++){const a=row*(segments+1)+j,b=a+1,c=a+segments+1,d=c+1;indices.push(a,c,b,b,c,d);}
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingSphere();
- const ribs=canvasTexture(256,512,c=>{c.fillStyle='#cbcbbf';c.fillRect(0,0,256,512);for(let y=0;y<512;y+=64){const g=c.createLinearGradient(0,y,0,y+64);g.addColorStop(0,'rgba(80,85,76,.14)');g.addColorStop(.14,'rgba(255,255,240,.10)');g.addColorStop(1,'rgba(80,85,76,.02)');c.fillStyle=g;c.fillRect(0,y,256,64);}c.fillStyle='rgba(70,80,75,.15)';c.fillRect(0,0,2,512);});ribs.wrapS=ribs.wrapT=THREE.RepeatWrapping;ribs.repeat.set(116,4);ribs.anisotropy=4;
- const lining=mesh(geometry,mat(0xe1e0d6,{map:ribs,roughness:.91,metalness:.01,side:THREE.DoubleSide,envMapIntensity:.16}),parent);lining.name='Continuous ribbed inner roof canopy';lining.castShadow=lining.receiveShadow=true;return lining;
+ // One fabric bay between roof trusses. The inward edge catches reflected
+ // light from the pitch, while the outer fold recedes into the fascia.
+ const ribs=canvasTexture(256,512,c=>{
+  const wash=c.createLinearGradient(0,0,0,512);
+  wash.addColorStop(0,'#edf2f5');
+  wash.addColorStop(.3,'#dce2e6');
+  wash.addColorStop(.84,'#b2b7b8');
+  wash.addColorStop(1,'#818987');
+  c.fillStyle=wash;c.fillRect(0,0,256,512);
+  const fold=c.createLinearGradient(0,0,256,0);
+  fold.addColorStop(0,'#303f5463');fold.addColorStop(.08,'#50617423');
+  fold.addColorStop(.42,'#ffffff16');fold.addColorStop(.9,'#5061741f');fold.addColorStop(1,'#303f5463');
+  c.fillStyle=fold;c.fillRect(0,0,256,512);
+  for(let y=0;y<512;y+=16){
+   c.fillStyle='#25384d21';c.fillRect(0,y,256,1);
+   c.fillStyle='#ffffff26';c.fillRect(0,y+1,256,1);
+  }
+ });
+ ribs.wrapS=THREE.RepeatWrapping;ribs.repeat.set(72,1);ribs.anisotropy=4;
+ const lining=mesh(geometry,mat(0xe3e7ea,{map:ribs,emissiveMap:ribs,emissive:0x91a2b4,
+  emissiveIntensity:.09,roughness:.91,metalness:.01,side:THREE.DoubleSide,envMapIntensity:.16}),parent);
+ lining.name='Continuous ribbed inner roof canopy';lining.castShadow=lining.receiveShadow=true;return lining;
 }
 let pressSeatGeometry;
 export function buildPressSeat(parent,{x=0,y=0,z=0,width=.58,upholstery,metal}){

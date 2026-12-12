@@ -9,7 +9,7 @@ import {lightingProfile,updateSceneLighting} from './lighting-profile.js';
 import {walkingTours,createWalkingTour,walkingTourFromSearch,walkingTourShareURL} from './walk-tours.js';
 import {createWalkCheckpoint,safeCheckpointFloor} from './walk-checkpoint.js';
 import {loadVisitorSettings,saveVisitorSettings,qualityProfile,matchFpsCap} from './visitor-settings.js';
-import {smoothWalkInput} from './walk-smoothing.js';
+import {smoothWalkInput,stairCameraFloor} from './walk-smoothing.js';
 import {applyArchitecturalUV} from './surface-finishes.js';
 import {spatializeArchitecture,updateArchitectureSectors} from './spatial-batches.js';
 import {buildDestinationMenu} from './destinations.js';
@@ -83,7 +83,16 @@ const walkCheckpoint=createWalkCheckpoint(walkStorage);
 const navigationPosition=()=>mode==='walk'?walkPosition.set(camera.position.x,(walkFeet??camera.position.y-desiredEye)+desiredEye,camera.position.z):walker.position;
 const toast=text=>{clearTimeout(toastTimer);$('toast').textContent=text;$('toast').classList.add('visible');toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),3500);};
 
-export async function startArena({hub, initial, nightAtStart, sharedLobby, onlineStart=false, visitorStart=false}){
+async function announceSceneStage(message){
+ $('load-status').textContent=message;
+ if(document.hidden)return;
+ // Let the browser paint the status and handle a tap on the return button
+ // between the two largest synchronous geometry builds.
+ if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+ else await new Promise(resolve=>setTimeout(resolve,0));
+}
+
+export async function startArena({hub, initial, nightAtStart, sharedLobby, onlineStart=false, visitorStart=false,openVisit}){
  experienceHub=hub;
  $('quality').value=qualityMode;syncMatchFpsOptions();
  try{renderer=new THREE.WebGLRenderer({canvas,antialias:qualityMode==='high'||!useTouchControls(),alpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance'});}catch(error){throw new Error('当前浏览器未能启用 WebGL。请检查浏览器的硬件加速设置。',{cause:error});}
@@ -95,8 +104,10 @@ export async function startArena({hub, initial, nightAtStart, sharedLobby, onlin
  hemi=new THREE.HemisphereLight(0xdae9ff,0x686f54,2.1);ambient=new THREE.AmbientLight(0xffffff,.45);dayLight=new THREE.DirectionalLight(0xffeed5,3.1);dayLight.position.set(-180,270,170);dayLight.castShadow=true;dayLight.shadow.mapSize.set(2048,2048);Object.assign(dayLight.shadow.camera,{left:-165,right:165,top:180,bottom:-170,near:1,far:750});dayLight.shadow.bias=-.0003;dayLight.shadow.normalBias=.15;dayLight.target.position.set(0,0,0);scene.add(hemi,ambient,dayLight,dayLight.target);
  arenaFill=new THREE.DirectionalLight(0xdce7f5,.25);arenaFill.position.set(130,110,-150);scene.add(arenaFill);buildSky();
  $('load-status').textContent='正在加载材质与环境光…';const assetResults=await Promise.all([loadBrandAssets(),loadVisualAssets(renderer,{width:qualityMode==='low'?Math.min(innerWidth,1024):innerWidth,night:nightAtStart,startupWait:onlineStart?6000:visitorStart?8500:14000,progress:(n,total)=>{$('load-status').textContent='正在加载材质与环境光 '+n+' / '+total;}})]);visualAssets=assetResults[1];if(visualAssets.environments.indoor)setMaterialEnvironment(visualAssets.environments.indoor);else prepareMaterialLighting(renderer);document.body.dataset.surfaceResolution=visualAssets.resolution;document.body.dataset.assetFailures=visualAssets.failed.length;
- $('load-status').textContent='正在构建球场与内部空间…';
- world=buildWorld(scene);stadium=buildStadium(scene);interiors=buildInteriors(scene,stadium.circulation);
+ await announceSceneStage('正在构建球场与看台…');
+ world=buildWorld(scene);stadium=buildStadium(scene);
+ await announceSceneStage('正在准备室内空间和步行路线…');
+ interiors=buildInteriors(scene,stadium.circulation);
  walkGeometry={tiers:stadium.tiers,rooms:roomSpecs};building=buildWalkBuilding(scene);serviceRooms=buildServiceRooms(scene);walkGuide=buildWalkGuide(scene,walkGeometry,{obstacles:{world:world.colliders,building:building.colliders,interiors:interiors.colliders,circulation:stadium.circulation.colliders,service:serviceRooms.walls},onChoose:()=>setNavOpen(true),onSelect:id=>{stopTour();goPlace(id,false);},onWalk:followDestination,onTeleport:teleportToDestination,onContinue:advanceWalkingTourFromGuide,onOrient:faceWalkWaypoint,nextDestination:upcomingWalkDestination});interactions=buildInteractions(scene,interiors,{toast,serviceRooms,navigate:id=>goPlace(id),setEye:y=>desiredEye=y,seats:stadium.seatPositions,onSit:seatIntoView,onStand:standFromSeat,onFocusSeat:focusArenaSeat,showInfo:showInteractiveInfo});lightBudget=buildLightBudget(scene);matchday=buildMatchdayExperience({scene,stadium,sharedLobby,reducedMotion:mediaReduced,mobile:useTouchControls(),toast,onBegin:beginMatchday,onPose:applyEntrancePose,onFinish:finishMatchdayEntrance,onVisitBench:visitMatchdayBench,onGameCamera:applyGameCamera,onGameView:updateGameView,onReadGameInput:gameActionInput,onInputInterrupted:clearWalkInput,getGameRenderCamera:()=>qualityMode==='high'?null:camera,onExit:restoreFromMatchday,onApplyQuality:root=>applySurfaceQuality(root,qualityMode),onPrepare:root=>{applySurfaceQuality(root,qualityMode);return renderer.compileAsync(root,camera,scene);},onPause:value=>{clearWalkInput();setWalkReady(!value);}});
  matchday.setQuality(qualityMode,qualityScale);visualAssets.registerOutdoor(world.group,stadium.root);applyArchitecturalUV(stadium.root);applyArchitecturalUV(stadium.circulation.root);applyArchitecturalUV(interiors.root);applyArchitecturalUV(building.root);applyArchitecturalUV(world.group);installInteriorShading(interiors.root);installInteriorShading(stadium.circulation.root,{publicOnly:true});
  staticWalkCollision=indexWalkWalls([...serviceRooms.walls,...building.colliders,...interiors.colliders,...world.colliders,...stadium.circulation.colliders]);
@@ -105,7 +116,7 @@ export async function startArena({hub, initial, nightAtStart, sharedLobby, onlin
  setExplorationMatchMode=suspendExplorationRoots([building.root,stadium.circulation.root]);
  setObscuredExploration=suspendExplorationRoots([interiors.root,serviceRooms.root]);
  setObscuredGrounds=suspendExplorationRoots([world.group]);
- freezeArchitecture(world.group,[world.rotor]);freezeArchitecture(stadium.root,[stadium.matchBall]);freezeArchitecture(stadium.circulation.root);freezeArchitecture(interiors.root);freezeArchitecture(building.root);destinationMenu=buildDestinationMenu({onDismiss:()=>setNavOpen(false)});buildHotspots();bindUI();setNavOpen(false);document.body.dataset.mode=mode;setDayNight(nightAtStart);applySurfaceQuality(scene,qualityMode);clock.time=performance.now();document.body.dataset.version='12.0.18';document.body.dataset.seats=stadium.seatCount;document.body.dataset.panels=stadium.panelCount;
+ freezeArchitecture(world.group,[world.rotor]);freezeArchitecture(stadium.root,[stadium.matchBall]);freezeArchitecture(stadium.circulation.root);freezeArchitecture(interiors.root);freezeArchitecture(building.root);destinationMenu=buildDestinationMenu({onDismiss:()=>setNavOpen(false)});buildHotspots();bindUI();setNavOpen(false);document.body.dataset.mode=mode;setDayNight(nightAtStart);applySurfaceQuality(scene,qualityMode);clock.time=performance.now();document.body.dataset.version='12.0.19';document.body.dataset.seats=stadium.seatCount;document.body.dataset.panels=stadium.panelCount;
  const placeId=initial.get('place'),requestedPlace=Object.hasOwn(places,placeId)||Object.hasOwn(tourGoals,placeId)?placeId:null,requestedTour=walkingTourFromSearch(initial);
  if(requestedTour||initial.get('view')==='walk'){
   const place=requestedPlace||requestedTour?.stops[0]||'arcade';
@@ -124,13 +135,17 @@ export async function startArena({hub, initial, nightAtStart, sharedLobby, onlin
    }
   }
  }else if(requestedPlace)goPlace(requestedPlace,false);
- $('load-status').textContent='正在绘制当前视角…';
+ await announceSceneStage('正在绘制当前视角…');
+ openVisit?.(arenaEntry);
  // Keep the cover in place through the first real draw, including shader
  // compilation on devices that cannot prepare the shaders in parallel.
- if(!document.hidden)await new Promise(resolve=>setTimeout(resolve,32));
  clock.time=performance.now();
  frameBudget.invalidate();
  render(clock.time);
+ // A slow first shader compilation is loading time, not a movement interval.
+ clock.time=performance.now();
+ document.body.dataset.drawcalls=renderer.info.render.calls;
+ document.body.dataset.triangles=renderer.info.render.triangles;
  document.body.dataset.ready='true';
  renderer.setAnimationLoop(render);
  window.addEventListener('resize',resize);canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('图形上下文已暂停，请重新加载页面恢复。');});
@@ -410,7 +425,7 @@ function moveWalk(dt){
   step.normalize().multiplyScalar(speed*duration*Math.min(1,Math.hypot(smoothInput.x,smoothInput.z)));
   walkFeet=advanceWalker(camera.position,feet,step.x,step.z,walkGeometry,blocked);
  }
- const y=walkFeet+desiredEye;
+ const y=stairCameraFloor(camera.position.x,camera.position.z,walkFeet)+desiredEye;
  const easedY=THREE.MathUtils.lerp(camera.position.y,y,1-Math.exp(-Math.min(dt,.25)*15));
  camera.position.y=THREE.MathUtils.clamp(easedY,y-.32,y+.32);
  camera.rotation.set(pitch,yaw,0,'YXZ');

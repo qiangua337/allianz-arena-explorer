@@ -5,7 +5,7 @@ import {createGoalNetMaterial,goalFeedbackController} from './goal-feedback.js';
 import {buildGoalNetGeometry} from './goal-net.js';
 import {fitoutShaderCuts,fitoutVolumes} from './room-volumes.js';
 import {surfaceMaps} from './visual-assets.js';
-import {buildNearSeatDetails,foldedSeatGeometry,seatShellGeometry} from './near-seat-details.js';
+import {buildNearSeatDetails,foldedSeatGeometry,seatShellGeometry,midDistanceSeatGeometry,shadeSeatShell} from './near-seat-details.js';
 import {buildBowlLighting} from './stadium-lighting.js';
 import {positionStateChanged} from './position-state.js';
 import {THREE,TAU,v,mat,mesh,box,beam,sign,cylinder,canvasTexture,textTexture,superpoint,supernormal,ringGeometry,curveLine,mergeGeometry,compactGroup,Batches,addCrest,getCrestImage,seeded} from './kit.js';
@@ -72,6 +72,41 @@ function buildRoofFloodlightBanks(parent,locations,faceColor){
   bank.name='Floodlight bank · sector '+index;
  }
  return root;
+}
+
+// One inward-facing halo per bank. Depth testing keeps beams and scoreboards
+// in front of the lights and the back of the roof dark from outside.
+function buildLensGlow(parent,fixtures){
+ const texture=canvasTexture(128,64,c=>{
+  c.save();c.scale(2,1);
+  const gradient=c.createRadialGradient(32,32,0,32,32,32);
+  gradient.addColorStop(0,'#ffffffce');
+  gradient.addColorStop(.14,'#d1eaff80');
+  gradient.addColorStop(.36,'#b7dbff34');
+  gradient.addColorStop(.68,'#9ed0ff0e');
+  gradient.addColorStop(1,'#b7dfff00');
+  c.fillStyle=gradient;c.fillRect(0,0,64,64);
+  c.restore();
+ });
+ const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,
+  blending:THREE.AdditiveBlending,toneMapped:false,opacity:.82});
+ const banks=[];
+ for(let start=0;start<fixtures.length;){
+  const first=fixtures[start];
+  let end=start+1;
+  while(end<fixtures.length&&fixtures[end].yaw===first.yaw)end++;
+  const last=fixtures[end-1];
+  const glow=new THREE.PlaneGeometry(7.8,5.2);
+  glow.rotateX(2.21);
+  glow.rotateY(first.yaw);
+  glow.translate((first.x+last.x)/2-.29*Math.sin(first.yaw),first.y-.39,(first.z+last.z)/2-.29*Math.cos(first.yaw));
+  banks.push(glow);
+  start=end;
+ }
+ const glow=mesh(mergeGeometry(banks),material,parent);
+ glow.name='Roof luminaire diffusion';
+ glow.visible=false;
+ return glow;
 }
 
 function buildTierFascia(innerA,innerB,top,atFieldLevel){
@@ -244,8 +279,11 @@ export function buildStadium(scene){
  const deckConcrete=concrete.clone();deckConcrete.vertexColors=true;
  const steps=mesh(mergeGeometry(rowGeometries),deckConcrete,bowl);steps.name='Seating decks and risers';steps.castShadow=true;
  const decks=partitionStaticMesh(steps);compactGroup(aisleRails);for(const part of [...aisleRails.children])if(part.isMesh)partitionStaticMesh(part);
- const seatGeom=seatShellGeometry(2),compactSeat=foldedSeatGeometry();
- const farSeat=new THREE.PlaneGeometry(.435,.77).rotateX(-.35).translate(0,.43,.12),coarseSeat=mergeGeometry([new THREE.PlaneGeometry(.435,.4).rotateX(-Math.PI/2).translate(0,.23,0),new THREE.PlaneGeometry(.435,.49).translate(0,.49,.17)]),seatMat=mat(0xffffff,{roughness:.53,metalness:.04,side:THREE.DoubleSide});const dummy=new THREE.Object3D(),seatInstances=[];
+ const seatGeom=shadeSeatShell(seatShellGeometry(2)),compactSeat=shadeSeatShell(foldedSeatGeometry());
+ const coarseSeat=shadeSeatShell(midDistanceSeatGeometry());
+ const farSeat=shadeSeatShell(new THREE.PlaneGeometry(.435,.77).rotateX(-.35).translate(0,.43,.12));
+ const seatMat=mat(0xffffff,{vertexColors:true,roughness:.53,metalness:.04,side:THREE.DoubleSide});
+ const dummy=new THREE.Object3D(),seatInstances=[];
  const distantRows=buildDistantSeatRows(bowl,seats);
  const emptyBySector=Array.from({length:24},()=>[]),filledBySector=Array.from({length:24},()=>[]);
  seats.forEach((seat,index)=>(seatHasSupporter(index)?filledBySector:emptyBySector)[seat.sector].push(seat));
@@ -265,6 +303,7 @@ export function buildStadium(scene){
  }
  for(const [a,b,y,r]of[[66.6,77.6,46.4,.22],[83,97,48.2,.14],[104,120,44.5,.18]]){const pts=[];for(let j=0;j<256;j++){const p=superpoint(a,b,j/256*TAU,2.65);p.y=y;pts.push(p);}trussGeometries.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,true,'centripetal'),384,r,6,true));}
  const floodlightBanks=buildRoofFloodlightBanks(roofDetails,floodlights,floodlightFaces);
+ const lensGlow=buildLensGlow(roofDetails,floodlights);
  const roofSteel=mat(0xa7afb0,{metalness:.40,roughness:.57});
  const trusses=mesh(mergeGeometry(trussGeometries),roofSteel,roofDetails);trusses.name='Radial roof trusses and compression rings';const trussSectors=partitionStaticMesh(trusses);
  const rim=[];for(let j=0;j<=384;j++){const p=superpoint(66.8,77.8,j/384*TAU,2.65);p.y=47.1;rim.push(p);}curveLine(roofDetails,rim,0xff274a);
@@ -341,7 +380,11 @@ export function buildStadium(scene){
   stairwellHidden=mobileWalking&&stairwellOccluded(camera,view);
   circulation.setMobileView(stadiumWalking&&!stairwellHidden,view);
   const revealing=stadiumWalking&&inUpperSeatReveal(position);
-  groundsBehindUpperBowl=revealing&&!stairwellHidden&&roof.visible&&facesUpperBowl(camera);
+  // The same seating bowl masks the lower concourse for the first few
+  // steps beyond the exit. Use the full view cone, even when turning in place.
+  const atUpperAisle=stadiumWalking&&position.x>96&&position.x<upperThresholdLanding.x0&&
+   position.y>36&&position.y<40.25&&position.z>-38&&position.z< -33;
+  groundsBehindUpperBowl=(revealing||atUpperAisle)&&!stairwellHidden&&roof.visible&&facesUpperBowl(camera);
   const showBowl=!stairwellHidden&&bowlIsVisible(position,mode,facesVisitorPortal(camera,view));
   const state=(walking?1:0)|(high?2:0)|(low?4:0)|(playing?8:0)|(small?16:0)|(filled?32:0)|(stairwellHidden?64:0)|(groundsBehindUpperBowl?128:0)|(showBowl?256:0)|(stadiumWalking?512:0)|(visitorReveal?1024:0);
   const showArcade=(!stairwellHidden&&!groundsBehindUpperBowl)||position.y<=5;
@@ -390,6 +433,8 @@ export function buildStadium(scene){
   syncDistantRows();
  },night(n){
   bowlLighting.night(n);circulation.night(n);
+  lensGlow.visible=n;
+  roofSurface.material.emissiveIntensity=n?.22:.09;
   shellMaterial.color.set(n?0x813245:0xe5e8e4);
   shellMaterial.emissive.set(n?0xd11432:0x000000);
   shellMaterial.emissiveIntensity=n?.86:0;
